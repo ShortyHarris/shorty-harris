@@ -25,7 +25,7 @@ import { HelpButton, type HelpContent } from '../../components/HelpButton';
 import { LocationAreaInput } from '../../components/LocationAreaInput';
 import { TargetingSummary } from '../../components/TargetingSummary';
 import { WizardRolloutToggle } from '../../components/WizardRolloutToggle';
-import { campaignStatusLabel } from '../../lib/campaignStatus';
+import { CAMPAIGN_PILL, campaignStatusLabel } from '../../lib/campaignStatus';
 import { SuggestForMe } from '../client/Campaigns';
 import { TagInput } from '../../components/TagInput';
 import { LimitCounter, LimitMessages } from '../../components/LimitCounter';
@@ -68,15 +68,8 @@ const HELP_HOT_LEADS: HelpContent = {
 
 const FONT: React.CSSProperties = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 
-const CAMP_PILL: Record<string, { bg: string; text: string; border?: string }> = {
-  pending_review: { bg: 'var(--ad-purple-tint)', text: 'var(--ad-purple)' },
-  draft:          { bg: 'var(--ad-fill)', text: 'var(--ad-ink-soft)', border: '1px solid var(--ad-line)' },
-  active:         { bg: 'var(--ad-green-tint)', text: 'var(--ad-green)' },
-  paused:         { bg: 'var(--ad-amber-tint)', text: 'var(--ad-amber)' },
-  completed:      { bg: 'var(--ad-fill)', text: 'var(--ad-ink-faint)' },
-  scheduled:      { bg: 'var(--ad-purple-tint)', text: 'var(--ad-purple)' },
-  archived:       { bg: 'var(--ad-fill)', text: 'var(--ad-ink-faint)', border: '1px solid var(--ad-line)' },
-};
+// Shared with the other Campaigns page (components/StatusPill).
+const CAMP_PILL = CAMPAIGN_PILL;
 
 const CAMP_STATUS_LABEL: Record<string, string> = {
   pending_review: 'In review',

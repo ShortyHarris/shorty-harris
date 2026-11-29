@@ -28,7 +28,7 @@ import { HelpButton, type HelpContent } from '../../components/HelpButton';
 import { TagInput } from '../../components/TagInput';
 import { LocationAreaInput } from '../../components/LocationAreaInput';
 import { TargetAreaChips } from '../../components/TargetAreaChips';
-import { campaignStatusLabel } from '../../lib/campaignStatus';
+import { CAMPAIGN_PILL, campaignStatusLabel } from '../../lib/campaignStatus';
 import { areaDisplayLabel, areasToLocationLabels, campaignAreas, joinedLocationsError, locationsToAreas, type TargetArea } from '../../lib/targetAreas';
 import { useToast, ToastHost } from '../../components/Toast';
 import { RefreshButton } from '../../components/RefreshButton';
@@ -40,7 +40,7 @@ import {
 import { validateCampaignLimits } from '../../lib/campaignLimits';
 import { LimitCounter, LimitMessages } from '../../components/LimitCounter';
 import { PIPELINE_STATUS_LABEL, PIPELINE_STATUS_PILL } from '../../lib/pipelineStatus';
-import { StatusPill, PILL, type StatusPillStyle } from '../../components/StatusPill';
+import { StatusPill, PILL } from '../../components/StatusPill';
 import { FollowUpsNowToggle } from '../../components/FollowUpsNowToggle';
 import { Sparkles } from 'lucide-react';
 import { useClientProfile } from '../../hooks/useClientProfile';
@@ -75,17 +75,10 @@ const HELP: HelpContent = {
 
 const FONT: React.CSSProperties = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 
-const CAMP_PILL: Record<string, StatusPillStyle> = {
-  pending_review: { ...PILL.waiting, icon: 'clock' },
-  draft:          { ...PILL.closed,  icon: 'minus' },
-  scheduled:      { ...PILL.waiting, icon: 'clock' },
-  archived:       { ...PILL.closed,  icon: 'minus' },
-  active:         { ...PILL.sent,    icon: 'send' },
-  paused:         { ...PILL.ahead,   icon: 'clock' },
-  completed:      { ...PILL.closed,  icon: 'check' },
-};
+// Shared with the other Campaigns page (components/StatusPill).
+const CAMP_PILL = CAMPAIGN_PILL;
 
-const LAUNCHING_PILL: StatusPillStyle = { ...PILL.waiting, icon: 'clock' };
+const LAUNCHING_PILL = CAMPAIGN_PILL.launching;
 const SCRAPE_POLL_MS = 20000;
 
 const channelLabel = (channel: string) => channel.charAt(0).toUpperCase() + channel.slice(1);

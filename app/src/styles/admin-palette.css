@@ -61,6 +61,10 @@
   /* accents */
   --ad-purple:       #7412ef;
   --ad-purple-tint:  #f1e9ff;
+  /* "Live": a running campaign. The one green in the palette, kept to the Active badge. */
+  --ad-live:         #12b76a;
+  --ad-live-ink:     #067647;
+  --ad-live-tint:    #ecfdf3;
   --ad-blue:         #605978;
   --ad-blue-tint:    #f9f6ff;
 
@@ -126,6 +130,9 @@ html[data-theme="dark"] {
 
   --ad-purple:       #a875ff;
   --ad-purple-tint:  #261845;
+  --ad-live:         #32d583;
+  --ad-live-ink:     #75e0a7;
+  --ad-live-tint:    #0a2e1d;
   --ad-blue:         #a3a3a3;
   --ad-blue-tint:    #1a1a1a;
 
