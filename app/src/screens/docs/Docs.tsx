@@ -39,9 +39,11 @@ function renderBody(md: string): { html: string; toc: TocEntry[] } {
 export function Docs() {
   const { slug } = useParams<{ slug?: string }>();
   const navigate = useNavigate();
-  const { profile } = useAuth();
+  const { session, profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
-  const homeHref = isAdmin ? '/admin' : '/app';
+  // /docs is public: signed-out visitors go back to the site, not a login wall.
+  const signedIn = Boolean(session && profile);
+  const homeHref = !signedIn ? '/' : isAdmin ? '/admin' : '/app';
 
   const { rows, categories, loading, error } = useDocsArticles();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -70,7 +72,7 @@ export function Docs() {
     <>
       <Link to={homeHref} className="docs-back-link">
         <ArrowLeft size={14} strokeWidth={2} />
-        Back to dashboard
+        {signedIn ? 'Back to dashboard' : 'Back to home'}
       </Link>
       <nav className="docs-sidebar-nav">
         {categories.map(({ category, articles }) => {
@@ -124,13 +126,16 @@ export function Docs() {
             </>
           )}
         </div>
-        <button className="docs-search-trigger" onClick={() => setSearchOpen(true)}>
-          <Search size={13} className="docs-search-trigger-icon" />
-          <span className="docs-search-trigger-text-wrap">
-            <span className="docs-search-trigger-text">Search or ask a question</span>
-          </span>
-          <kbd>/</kbd>
-        </button>
+        {/* AI search calls the docs-search edge function, which needs a login. */}
+        {signedIn && (
+          <button className="docs-search-trigger" onClick={() => setSearchOpen(true)}>
+            <Search size={13} className="docs-search-trigger-icon" />
+            <span className="docs-search-trigger-text-wrap">
+              <span className="docs-search-trigger-text">Search or ask a question</span>
+            </span>
+            <kbd>/</kbd>
+          </button>
+        )}
       </header>
 
       <div className="docs-body">
@@ -217,7 +222,7 @@ export function Docs() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {searchOpen && <DocsSearchPanel key="docs-search" onClose={() => setSearchOpen(false)} />}
+        {signedIn && searchOpen && <DocsSearchPanel key="docs-search" onClose={() => setSearchOpen(false)} />}
       </AnimatePresence>
     </div>
   );
