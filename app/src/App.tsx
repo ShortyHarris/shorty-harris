@@ -434,17 +434,17 @@ function AppRoutes() {
       <Route
         path="/docs"
         element={
-          <RequireAuth>
+
             <Docs />
-          </RequireAuth>
+         
         }
       />
       <Route
         path="/docs/:slug"
         element={
-          <RequireAuth>
+      
             <Docs />
-          </RequireAuth>
+         
         }
       />
 
