@@ -80,17 +80,6 @@ function RequireClient({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-// Any signed-in user, admin or client - used for screens (like /docs) that
-// both zones link into and that scope their own content via RLS instead of
-// a route-level role check.
-function RequireAuth({ children }: { children: ReactNode }) {
-  const { session, profile, loading, bootError } = useAuth();
-  // A failed bootstrap is shown (with Try again) by the splash, never read as "signed out".
-  if (loading || bootError) return <Spinner />;
-  if (!session || !profile) return <Navigate to="/login" replace />;
-  return <>{children}</>;
-}
-
 // ── Login route: redirect away if already signed in ──────────────────────────
 
 function LoginRoute() {
@@ -433,19 +422,11 @@ function AppRoutes() {
 
       <Route
         path="/docs"
-        element={
-
-            <Docs />
-         
-        }
+        element={<Docs />}
       />
       <Route
         path="/docs/:slug"
-        element={
-      
-            <Docs />
-         
-        }
+        element={<Docs />}
       />
 
       <Route path="*" element={<NotFound />} />
