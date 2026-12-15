@@ -41,3 +41,15 @@ email is retried instead of saved. Word count and sentence count only warn.
   the name "Dite". They were left alone because the client approved those exact words.
 - The style text lives in several workflow nodes. `n8n/code/postking-interim-style.js` is the
   reference copy and checker. Delete all of it when the Email style feature replaces it.
+
+## Research (added 2026-12-15)
+
+- WF25 (Research Batch Runner) was started once for PostKing to research every existing PostKing prospect.
+- WF30 "PostKing Research Schedule (interim)" (`HSvpLotIHZikvbj8`) runs every hour at :20. It starts WF25 for PostKing, and WF25 skips prospects that already have research, so only new prospects cost a call.
+- WF2 already uses `enrichment.research.observation` when it exists, so new PostKing first emails open with that fact.
+- Emails written before a prospect's research finishes still use the business name, type and town.
+- To undo: unpublish or archive WF30.
+
+## WF29 fix (2026-12-15)
+
+The "Only Old Style" filter now matches the sign-off with or without a blank line after "Best,". Before this, re-runs rewrote some already-rewritten emails again.
