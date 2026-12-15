@@ -34,3 +34,22 @@ Prospects currently enter via manual/CSV/Sheets import (and the webhook). The ca
 - **Email enrichment**: Google Maps (Phase 2 source) does not return emails reliably. A website-email enrichment step will be needed before scraped prospects can be emailed.
 - **n8n manual-run testing** doesn't populate webhook bodies fully; use real POSTs or the live triggers to test.
 - **Temporary anon policies** were used during early prototyping and have been removed; the database now relies entirely on proper admin/client RLS.
+
+## Fixed 2026-12-15: errors that were caught and hidden
+
+- **Collision emails were failed, not rescheduled.** When another client had emailed the same
+  prospect that day, WF3 marked the approved email `failed` with no reason, though
+  `prospect_collisions` recorded "rescheduled 3 days". 24 approved emails were stuck this way
+  since July. WF3 now sets a collision back to `not_sent` with `send_retry_at` 3 days later and
+  saves every gate reason in `send_error`. Cleanup: the 17 stuck emails from November on were put
+  back in the send queue unchanged. The 6 from July–October were rejected (`reject_reason =
+  'system'`, `send_error = 'collision_never_rescheduled_too_old'`). One was already rejected.
+- **WF19 rewrote one follow-up every 15 minutes.** `sequence_writer_queue` treated a failed
+  follow-up as gone, but `messages_prospect_type_active_uniq` still counted it, so the insert
+  was refused every run. Fixed in migration `20261215060000`.
+- **WF19 failures were never logged.** `error_logs_source_check` did not allow
+  `wf19_sequence_writer`, and the save step did not route errors to its log step. Both fixed.
+- The 72 old `error_logs` rows from Dec 7–8 (WF2 duplicate inserts, one WF5 timeout) were marked
+  resolved.
+- Open question: most collisions were with TUTEL s.r.o., so TUTEL and PostKing target many of
+  the same businesses.
