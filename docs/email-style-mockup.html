@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Email style mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#f9f6ff;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0e0822}
+  header{background:#fff;border-bottom:1px solid #e8e3f7;padding:14px 24px;display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+  header b{font-weight:800;font-size:17px}
+  nav{display:flex;gap:20px;flex-wrap:wrap;font-size:13.5px;color:#605978}
+  nav .on{color:#7412ef;font-weight:700}
+  main{max-width:960px;margin:0 auto;padding:28px 20px 60px;display:flex;flex-direction:column;gap:20px}
+  h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.5px}
+  .sub{margin:4px 0 0;font-size:13px;color:#605978}
+  .card{background:#fff;border:1px solid #e8e3f7;border-radius:10px;overflow:hidden}
+  .head{background:#f1e9ff;padding:14px 16px;display:flex;gap:12px;align-items:center;border-bottom:1px solid #e8e3f7;flex-wrap:wrap}
+  .ico{width:32px;height:32px;border-radius:50%;background:#7412ef;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .head h2{margin:0;font-size:14px}
+  .head p{margin:2px 0 0;font-size:12.5px;color:#605978}
+  .badge{margin-left:auto;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:#fff;color:#5b0fc2}
+  .badge.saved{background:#7412ef;color:#fff}
+  .cols{display:flex;flex-wrap:wrap}
+  .left{flex:999 1 460px;min-width:0;padding:18px;border-right:1px solid #e8e3f7;display:flex;flex-direction:column;gap:12px}
+  .right{flex:1 1 300px;min-width:0;padding:18px;display:flex;flex-direction:column;gap:12px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#605978}
+  .row strong{color:#0e0822}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap}
+  .tabs button{font:600 12px inherit;font-family:inherit;padding:6px 11px;border-radius:8px;border:1px solid #e8e3f7;background:#fff;color:#0e0822;cursor:pointer}
+  .tabs button.on{background:#0e0822;color:#fff}
+  .tabs button.link{color:#7412ef}
+  .mail{border:1px solid #e8e3f7;border-radius:10px;background:#fcfbff;padding:16px 18px;position:relative}
+  .mail .subj{font-size:12px;color:#605978;margin-bottom:10px}
+  .mail .subj b{color:#0e0822}
+  .mail .body{font-size:13.5px;line-height:1.6;white-space:pre-line}
+  .mail .foot{margin-top:12px;padding-top:10px;border-top:1px dashed #e8e3f7;font-size:11.5px;color:#605978}
+  .busy{position:absolute;inset:0;background:rgba(255,255,255,.8);border-radius:10px;display:none;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#7412ef}
+  .label{font-size:12px;font-weight:700;color:#605978;text-transform:uppercase;letter-spacing:.4px}
+  .facts{display:flex;flex-wrap:wrap;gap:6px}
+  .fact{font-size:12px;padding:5px 9px;border-radius:8px;background:#f9f6ff;border:1px solid #e8e3f7}
+  .fact span{color:#605978}
+  .log{display:flex;flex-direction:column;gap:8px;min-height:120px;flex:1 1 auto}
+  .msg{max-width:90%;font-size:12.5px;line-height:1.45;padding:8px 11px;border-radius:10px;background:#f1e9ff;color:#2a2147;align-self:flex-start}
+  .msg.me{background:#7412ef;color:#fff;align-self:flex-end}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips button{font:600 12px inherit;font-family:inherit;padding:7px 11px;border-radius:999px;border:1px solid #e8dafd;background:#f1e9ff;color:#5b0fc2;cursor:pointer}
+  .chips button:hover{background:#e8dafd}
+  form{display:flex;gap:8px}
+  form input{flex:1 1 auto;min-width:0;font:13px inherit;font-family:inherit;padding:11px 12px;border:1px solid #e8e3f7;border-radius:10px;background:#f9f6ff;color:#0e0822;outline:none}
+  form input:focus{border-color:#7412ef}
+  form button{width:44px;height:44px;border-radius:10px;border:none;background:#7412ef;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .bar{border-top:1px solid #e8e3f7;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fcfbff;font-size:12.5px;color:#605978}
+  .bar .btns{display:flex;gap:8px}
+  .btn{font:600 13px inherit;font-family:inherit;padding:10px 16px;border-radius:10px;border:1px solid #e8e3f7;background:#fff;color:#0e0822;cursor:pointer}
+  .btn.primary{background:#7412ef;color:#fff;border:none;font-weight:700}
+  .done{display:none;background:#fff;border:1px solid #7412ef;border-radius:10px;padding:14px 16px;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px}
+  .done span{color:#605978}
+  .pitch{background:#fff;border:1px solid #e8e3f7;border-radius:10px;padding:14px 16px;font-size:13px;color:#605978}
+  .pitch strong{color:#0e0822}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <b>Shorty Harris</b>
+  <nav><span>Dashboard</span><span>Campaigns</span><span>Prospects</span><span>Approvals</span><span class="on">Targeting</span><span>Settings</span></nav>
+</header>
+<main>
+  <div>
+    <h1>Targeting profile</h1>
+    <p class="sub">Who we look for on your behalf, and how we pitch you.</p>
+  </div>
+
+  <div class="pitch"><strong>How we pitch you</strong> · What you offer: Social posts in your voice · Problems you solve: No time to post</div>
+
+  <section class="card">
+    <div class="head">
+      <span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
+      <div>
+        <h2>Your emails</h2>
+        <p>This is how we write to your prospects. Tell us what to change, or paste an email you like.</p>
+      </div>
+      <span class="badge" id="badge">Default style</span>
+    </div>
+
+    <div class="cols">
+      <div class="left">
+        <div class="row">
+          <span>Example for <strong id="prospect"></strong></span>
+          <div class="tabs">
+            <button id="tFirst" class="on" type="button">First email</button>
+            <button id="tFollow" type="button">Follow-up</button>
+            <button id="tNext" class="link" type="button">Another prospect</button>
+          </div>
+        </div>
+        <div class="mail">
+          <div class="busy" id="busy">Rewriting…</div>
+          <div class="subj">Subject: <b id="subject"></b></div>
+          <div class="body" id="body"></div>
+          <div class="foot">Footer and unsubscribe link are added automatically.</div>
+        </div>
+      </div>
+
+      <div class="right">
+        <div class="label">What we understood</div>
+        <div class="facts" id="facts"></div>
+        <div class="log" id="log"></div>
+        <div class="chips" id="chips"></div>
+        <form id="form">
+          <label for="ask" class="sr">Tell us what to change</label>
+          <input id="ask" placeholder="Tell us what to change, or paste an email you like…" autocomplete="off">
+          <button type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
+        </form>
+      </div>
+    </div>
+
+    <div class="bar">
+      <span id="note">Try a suggestion, or type what you want.</span>
+      <div class="btns">
+        <button class="btn" id="undo" type="button">Undo</button>
+        <button class="btn primary" id="save" type="button">Use this style</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="done" id="done">
+    <div><strong>Saved.</strong> <span>New emails use this style from now on. You have 169 emails waiting for approval in the old style.</span></div>
+    <button class="btn" type="button" style="border-color:#7412ef;background:#f1e9ff;color:#5b0fc2;font-weight:700">Rewrite them too</button>
+  </section>
+</main>
+
+<script>
+const people = [
+  { name: 'Breathe Pilates', town: 'Ooltewah', kind: 'Pilates studio', fact: 'Breathe Pilates in Ooltewah is not posting on any social media yet.' },
+  { name: 'Exterior Waterproofing Experts', town: 'Wilmington', kind: 'waterproofing company', fact: 'Your Facebook page has not posted since October 2015.' }
+];
+let s = { problem: false, nat: false, audit: false, short: false };
+let hist = [], tab = 'first', p = 0, saved = false;
+let log = [{ me: false, text: 'This is how your emails read today. Tell me what you would like to change.' }];
+const CHIPS = [
+  { label: 'Sign as Nat', key: 'nat', say: 'Sign as Nat' },
+  { label: 'Open with their problem', key: 'problem', say: 'Open with their problem, not our product' },
+  { label: 'Offer a free audit', key: 'audit', say: 'Offer a free 30-minute audit, they reply interested' },
+  { label: 'Shorter', key: 'short', say: 'Make it shorter' }
+];
+const $ = (id) => document.getElementById(id);
+
+function understand(text) {
+  const t = text.toLowerCase(), n = Object.assign({}, s), did = [];
+  if (/nat/.test(t)) { n.nat = true; did.push('signing as Nat'); }
+  if (/problem|pain|product/.test(t)) { n.problem = true; did.push('opening with their problem'); }
+  if (/audit|interested|free/.test(t)) { n.audit = true; did.push('offering the free audit, reply "interested"'); }
+  if (/short|less|brief/.test(t)) { n.short = true; did.push('keeping it shorter'); }
+  if (t.length > 160) { n.nat = n.problem = n.audit = n.short = true; did.length = 0; did.push('matching the tone, length, offer and ask of the email you pasted'); }
+  return { n, reply: did.length ? 'Done: ' + did.join(', ') + '.' : 'Noted. I adjusted the tone to match.' };
+}
+
+function apply(said, text) {
+  const r = understand(text);
+  hist.push(s); saved = false;
+  log.push({ me: true, text: said });
+  $('busy').style.display = 'flex';
+  render();
+  setTimeout(() => { s = r.n; log.push({ me: false, text: r.reply }); $('busy').style.display = 'none'; render(); }, 700);
+}
+
+function render() {
+  const pr = people[p % people.length];
+  const sign = s.nat ? 'Best,\nNat\nPostKing' : 'Have a wonderful day,\nDite\nPostKing';
+  const open = s.problem ? pr.fact : 'PostKing provides marketing software that generates social posts and blog articles in your brand voice using your existing writing.';
+  const mid = s.problem
+    ? (s.short ? 'Marketing takes time and freelancers cost a lot. We keep your posting going so more people visit your website.' : 'Running a ' + pr.kind + ' leaves little time for marketing, and freelancers cost a lot. We keep your social media posting going, so more people find and visit your website.')
+    : 'Are you planning to refresh your blog posts or social media content in the coming months?';
+  const ask = s.audit ? 'We would like to offer you a free 30-minute audit with a marketing expert. Just reply "interested".' : 'Would you be open to a brief call with our founder Dite to see how this works for your business?';
+  let subject = s.problem ? 'social media for ' + pr.name : 'PostKing for ' + pr.name;
+  let body = 'Hello,\n\n' + open + '\n\n' + (s.problem ? mid + '\n\n' + ask : ask + '\n\n' + mid) + '\n\n' + sign;
+  if (tab === 'follow') {
+    subject = s.problem ? 'marketing help for ' + pr.name : 'Following up - ' + pr.name;
+    body = 'Hello,\n\n' + (s.problem ? 'Posting every week is hard when you are busy running the business. ' : 'Just checking in on my last email about PostKing. ') + (s.audit ? 'The free 30-minute audit with a marketing expert is still open, just reply "interested".' : 'Are you free for a quick call?') + '\n\n' + sign;
+  }
+  $('prospect').textContent = pr.name + ', ' + pr.town;
+  $('subject').textContent = subject;
+  $('body').textContent = body;
+  $('tFirst').className = tab === 'first' ? 'on' : '';
+  $('tFollow').className = tab === 'follow' ? 'on' : '';
+
+  const facts = [['Signs as', s.nat ? 'Nat' : 'Dite'], ['Opens with', s.problem ? 'their problem' : 'our product'], ['Offer', s.audit ? 'free 30-min audit' : 'a call'], ['Ask', s.audit ? 'reply "interested"' : 'book a call'], ['Length', s.short ? 'short' : 'standard']];
+  $('facts').innerHTML = '';
+  facts.forEach(([k, v]) => { const el = document.createElement('span'); el.className = 'fact'; el.innerHTML = '<span></span> <strong></strong>'; el.firstChild.textContent = k; el.lastChild.textContent = v; $('facts').appendChild(el); });
+
+  $('log').innerHTML = '';
+  log.slice(-4).forEach((m) => { const el = document.createElement('div'); el.className = 'msg' + (m.me ? ' me' : ''); el.textContent = m.text; $('log').appendChild(el); });
+
+  $('chips').innerHTML = '';
+  CHIPS.filter((c) => !s[c.key]).forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.label; b.onclick = () => apply(c.say, c.say); $('chips').appendChild(b); });
+
+  const custom = s.nat || s.problem || s.audit || s.short;
+  $('badge').textContent = saved ? 'Your style · v1' : (custom ? 'Unsaved changes' : 'Default style');
+  $('badge').className = 'badge' + (saved ? ' saved' : '');
+  $('note').textContent = saved ? 'Saved. New emails now use this style.' : (custom ? 'Not saved yet. Nothing changes until you press Use this style.' : 'Try a suggestion, or type what you want.');
+  $('done').style.display = saved ? 'flex' : 'none';
+}
+
+$('tFirst').onclick = () => { tab = 'first'; render(); };
+$('tFollow').onclick = () => { tab = 'follow'; render(); };
+$('tNext').onclick = () => { p++; render(); };
+$('form').onsubmit = (e) => { e.preventDefault(); const t = $('ask').value.trim(); if (!t) return; $('ask').value = ''; apply(t.length > 160 ? '(pasted an email)' : t, t); };
+$('undo').onclick = () => { if (!hist.length) return; s = hist.pop(); saved = false; log.push({ me: false, text: 'Undone.' }); render(); };
+$('save').onclick = () => { saved = true; render(); };
+render();
+</script>
+</body>
+</html>
