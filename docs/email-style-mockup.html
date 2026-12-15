@@ -4,131 +4,205 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Email style mockup</title>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  Mockup of the "Your email style" screen, in the same look as the Campaign Wizard
+  (app/src/screens/client/CampaignWizard.tsx): full screen, one centred column, big type,
+  a rounded composer, shimmer text while the AI works, and a fixed bar at the bottom.
+  Everything here is fake: the "AI" is a keyword matcher so the page can be clicked through.
+-->
 <style>
-  body{margin:0;background:#f9f6ff;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:#0e0822}
-  header{background:#fff;border-bottom:1px solid #e8e3f7;padding:14px 24px;display:flex;gap:28px;align-items:center;flex-wrap:wrap}
-  header b{font-weight:800;font-size:17px}
-  nav{display:flex;gap:20px;flex-wrap:wrap;font-size:13.5px;color:#605978}
-  nav .on{color:#7412ef;font-weight:700}
-  main{max-width:960px;margin:0 auto;padding:28px 20px 60px;display:flex;flex-direction:column;gap:20px}
-  h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.5px}
-  .sub{margin:4px 0 0;font-size:13px;color:#605978}
-  .card{background:#fff;border:1px solid #e8e3f7;border-radius:10px;overflow:hidden}
-  .head{background:#f1e9ff;padding:14px 16px;display:flex;gap:12px;align-items:center;border-bottom:1px solid #e8e3f7;flex-wrap:wrap}
-  .ico{width:32px;height:32px;border-radius:50%;background:#7412ef;color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-  .head h2{margin:0;font-size:14px}
-  .head p{margin:2px 0 0;font-size:12.5px;color:#605978}
-  .badge{margin-left:auto;font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:#fff;color:#5b0fc2}
-  .badge.saved{background:#7412ef;color:#fff}
-  .cols{display:flex;flex-wrap:wrap}
-  .left{flex:999 1 460px;min-width:0;padding:18px;border-right:1px solid #e8e3f7;display:flex;flex-direction:column;gap:12px}
-  .right{flex:1 1 300px;min-width:0;padding:18px;display:flex;flex-direction:column;gap:12px}
-  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:#605978}
-  .row strong{color:#0e0822}
-  .tabs{display:flex;gap:6px;flex-wrap:wrap}
-  .tabs button{font:600 12px inherit;font-family:inherit;padding:6px 11px;border-radius:8px;border:1px solid #e8e3f7;background:#fff;color:#0e0822;cursor:pointer}
-  .tabs button.on{background:#0e0822;color:#fff}
-  .tabs button.link{color:#7412ef}
-  .mail{border:1px solid #e8e3f7;border-radius:10px;background:#fcfbff;padding:16px 18px;position:relative}
-  .mail .subj{font-size:12px;color:#605978;margin-bottom:10px}
-  .mail .subj b{color:#0e0822}
-  .mail .body{font-size:13.5px;line-height:1.6;white-space:pre-line}
-  .mail .foot{margin-top:12px;padding-top:10px;border-top:1px dashed #e8e3f7;font-size:11.5px;color:#605978}
-  .busy{position:absolute;inset:0;background:rgba(255,255,255,.8);border-radius:10px;display:none;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:#7412ef}
-  .label{font-size:12px;font-weight:700;color:#605978;text-transform:uppercase;letter-spacing:.4px}
-  .facts{display:flex;flex-wrap:wrap;gap:6px}
-  .fact{font-size:12px;padding:5px 9px;border-radius:8px;background:#f9f6ff;border:1px solid #e8e3f7}
-  .fact span{color:#605978}
-  .log{display:flex;flex-direction:column;gap:8px;min-height:120px;flex:1 1 auto}
-  .msg{max-width:90%;font-size:12.5px;line-height:1.45;padding:8px 11px;border-radius:10px;background:#f1e9ff;color:#2a2147;align-self:flex-start}
-  .msg.me{background:#7412ef;color:#fff;align-self:flex-end}
-  .chips{display:flex;flex-wrap:wrap;gap:6px}
-  .chips button{font:600 12px inherit;font-family:inherit;padding:7px 11px;border-radius:999px;border:1px solid #e8dafd;background:#f1e9ff;color:#5b0fc2;cursor:pointer}
-  .chips button:hover{background:#e8dafd}
-  form{display:flex;gap:8px}
-  form input{flex:1 1 auto;min-width:0;font:13px inherit;font-family:inherit;padding:11px 12px;border:1px solid #e8e3f7;border-radius:10px;background:#f9f6ff;color:#0e0822;outline:none}
-  form input:focus{border-color:#7412ef}
-  form button{width:44px;height:44px;border-radius:10px;border:none;background:#7412ef;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
-  .bar{border-top:1px solid #e8e3f7;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#fcfbff;font-size:12.5px;color:#605978}
-  .bar .btns{display:flex;gap:8px}
-  .btn{font:600 13px inherit;font-family:inherit;padding:10px 16px;border-radius:10px;border:1px solid #e8e3f7;background:#fff;color:#0e0822;cursor:pointer}
-  .btn.primary{background:#7412ef;color:#fff;border:none;font-weight:700}
-  .done{display:none;background:#fff;border:1px solid #7412ef;border-radius:10px;padding:14px 16px;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px}
-  .done span{color:#605978}
-  .pitch{background:#fff;border:1px solid #e8e3f7;border-radius:10px;padding:14px 16px;font-size:13px;color:#605978}
-  .pitch strong{color:#0e0822}
+  :root{--ink:#0e0822;--soft:#605978;--line:#e8e3f7;--brand:#7412ef;--brand-deep:#5b0fc2;--lilac:#f1e9ff;--muted:#f9f6ff;--glow:#e8dafd}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+  button{font-family:inherit;cursor:pointer}
   .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+  /* Top bar, as in the wizard */
+  .top{height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:0 max(20px,4vw)}
+  .brand{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+  .mark{width:22px;height:22px;border-radius:7px;background:var(--brand);display:grid;place-items:center;color:#fff;font-size:12px;font-weight:700}
+  .pill{height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;color:var(--ink)}
+  .pill:hover{background:var(--muted)}
+
+  main{flex:1;overflow-y:auto}
+  .col{max-width:680px;margin:0 auto;padding:24px 24px 48px}
+  @media(min-width:768px){.col{padding-top:48px}}
+  .eyebrow{margin:0 0 12px;font-size:13px;font-weight:600;color:var(--soft)}
+  h1{margin:0;font-size:28px;font-weight:600;line-height:1.15;letter-spacing:-.02em;text-wrap:balance}
+  @media(min-width:768px){h1{font-size:34px}}
+  .lede{margin:12px 0 0;font-size:16px;line-height:1.6;color:var(--soft)}
+
+  /* "What we understood": the wizard's sparkle note */
+  .note{margin:28px 0 0;display:flex;gap:10px;align-items:flex-start;border-radius:12px;background:rgba(116,18,239,.05);padding:12px 16px;font-size:14px;line-height:1.5}
+  .note svg{flex-shrink:0;margin-top:2px;color:var(--brand)}
+  .note b{font-weight:600}
+  .tag{transition:background .6s}
+  .tag.new{background:var(--glow);border-radius:6px;padding:0 4px;margin:0 -4px}
+
+  /* Switch + prospect line */
+  .bar{margin:28px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .seg{display:inline-flex;padding:4px;border-radius:999px;background:var(--muted);border:1px solid var(--line)}
+  .seg button{height:32px;padding:0 14px;border:0;border-radius:999px;background:transparent;font-size:13px;font-weight:600;color:var(--soft);transition:background .2s,color .2s}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(14,8,34,.08)}
+  .for{font-size:14px;color:var(--soft)}
+  .for b{color:var(--ink);font-weight:600}
+  .quiet{border:0;background:none;padding:0;font-size:14px;font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+
+  /* The email */
+  .mail{position:relative;border:1px solid var(--line);border-radius:16px;padding:24px;background:#fff;transition:box-shadow .3s}
+  @media(min-width:768px){.mail{padding:28px 32px}}
+  .from{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+  .av{width:40px;height:40px;border-radius:50%;background:var(--lilac);color:var(--brand-deep);display:grid;place-items:center;font-weight:700;font-size:15px;transition:background .3s}
+  .from .who{font-size:14px;font-weight:600}
+  .from .to{font-size:13px;color:var(--soft)}
+  .subj{margin:0 0 16px;font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .body p{margin:0 0 14px;font-size:16px;line-height:1.65;border-radius:6px;transition:background 1.4s ease}
+  .body p.sign{white-space:pre-line;margin-bottom:0}
+  .body p.changed{background:var(--lilac)}
+  .fine{margin-top:20px;padding-top:14px;border-top:1px dashed var(--line);font-size:12.5px;color:var(--soft)}
+  .mail .content{transition:opacity .25s,filter .25s}
+  .mail.busy .content{opacity:.25;filter:blur(2px)}
+  .working{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+  .mail.busy .working{display:flex}
+  .orb{width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b98cff,var(--brand) 55%,var(--brand-deep));box-shadow:0 0 0 0 rgba(116,18,239,.35);animation:breathe 1.6s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scale(.92);box-shadow:0 0 0 0 rgba(116,18,239,.35)}50%{transform:scale(1);box-shadow:0 0 0 16px rgba(116,18,239,0)}}
+  .shimmer{font-size:16px;font-weight:600;background:linear-gradient(90deg,var(--soft) 0%,var(--soft) 40%,var(--brand) 50%,var(--soft) 60%,var(--soft) 100%);background-size:200% auto;-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:shim 2.2s linear infinite}
+  @keyframes shim{from{background-position:200% center}to{background-position:-200% center}}
+
+  /* AI reply line */
+  .reply{margin:20px 0 0;display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.5;min-height:24px}
+  .reply .dot{width:24px;height:24px;border-radius:50%;flex-shrink:0;background:radial-gradient(circle at 35% 30%,#b98cff,var(--brand) 60%)}
+  .reply.me{justify-content:flex-end}
+  .reply .you{background:var(--muted);border:1px solid var(--line);border-radius:16px 16px 4px 16px;padding:8px 14px;max-width:85%}
+
+  /* Composer */
+  .composer{margin-top:16px;border:1px solid var(--line);border-radius:20px;background:#fff;padding:12px;transition:border-color .2s,box-shadow .2s}
+  .composer:focus-within{border-color:var(--brand);box-shadow:0 0 0 4px rgba(116,18,239,.12)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 2px 10px}
+  .chips:empty{display:none}
+  .chip{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13.5px;font-weight:500;color:var(--ink);display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,background .15s}
+  .chip:hover{border-color:var(--brand);background:var(--muted)}
+  .chip svg{color:var(--brand)}
+  .row{display:flex;align-items:flex-end;gap:8px}
+  textarea{flex:1;min-width:0;border:0;outline:0;resize:none;font:inherit;font-size:16px;line-height:1.5;padding:8px 6px;max-height:180px;color:var(--ink);background:transparent}
+  textarea::placeholder{color:#9a93b3}
+  .send{width:40px;height:40px;flex-shrink:0;border-radius:50%;border:0;background:var(--brand);color:#fff;display:grid;place-items:center;transition:background .15s,opacity .15s}
+  .send:hover{background:var(--brand-deep)}
+  .send:disabled{opacity:.35;cursor:default}
+  .hint{margin:10px 4px 0;font-size:13px;color:var(--soft)}
+
+  /* Bottom bar, as in the wizard */
+  footer{flex-shrink:0;background:#fff;border-top:1px solid var(--line)}
+  .foot{min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px max(20px,4vw) calc(12px + env(safe-area-inset-bottom))}
+  .status{font-size:14px;color:var(--soft);display:none}
+  @media(min-width:640px){.status{display:inline}}
+  .right{display:flex;align-items:center;gap:16px}
+  .primary{height:48px;padding:0 24px;border-radius:12px;border:0;background:var(--brand);color:#fff;font-size:15px;font-weight:600;transition:background .15s,opacity .15s}
+  .primary:hover{background:var(--brand-deep)}
+  .primary:disabled{opacity:.4;cursor:default}
+  .quiet:disabled{opacity:.35;cursor:default}
+
+  /* Saved screen */
+  .done{display:none;flex-direction:column;align-items:center;text-align:center;padding-top:40px}
+  .tick{width:72px;height:72px;border-radius:50%;background:var(--lilac);color:var(--brand);display:grid;place-items:center;margin-bottom:24px}
+  .done .card{margin-top:32px;width:100%;text-align:left;border-radius:16px;background:var(--muted);padding:20px 24px;display:flex;flex-direction:column;gap:14px}
+  .done .card p{margin:0;font-size:15px;line-height:1.55}
+  .done .btns{display:flex;gap:8px;flex-wrap:wrap}
+  .outline{height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink)}
+
+  /* Rise-in, like the wizard's <Rise> */
+  .rise>*{opacity:0;transform:translateY(10px);animation:rise .35s ease-out forwards}
+  .rise>*:nth-child(2){animation-delay:.06s}.rise>*:nth-child(3){animation-delay:.12s}.rise>*:nth-child(4){animation-delay:.18s}
+  .rise>*:nth-child(5){animation-delay:.24s}.rise>*:nth-child(6){animation-delay:.3s}.rise>*:nth-child(7){animation-delay:.36s}
+  @keyframes rise{to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rise>*{opacity:1;transform:none}}
 </style>
 </head>
 <body>
-<header>
-  <b>Shorty Harris</b>
-  <nav><span>Dashboard</span><span>Campaigns</span><span>Prospects</span><span>Approvals</span><span class="on">Targeting</span><span>Settings</span></nav>
+<header class="top">
+  <span class="brand"><span class="mark">S</span>Your email style</span>
+  <button class="pill" type="button">Save &amp; exit</button>
 </header>
+
 <main>
-  <div>
-    <h1>Targeting profile</h1>
-    <p class="sub">Who we look for on your behalf, and how we pitch you.</p>
+  <div class="col" id="edit">
+    <div class="rise">
+      <div>
+        <p class="eyebrow">Email style</p>
+        <h1>How should your emails sound?</h1>
+        <p class="lede">This is a real email we'd send to one of your prospects. Tell us what to change, or paste an email you like, and we'll rewrite it.</p>
+      </div>
+
+      <p class="note" aria-live="polite">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+        <span id="facts"></span>
+      </p>
+
+      <div class="bar">
+        <div class="seg" role="tablist" aria-label="Which email">
+          <button id="tFirst" class="on" role="tab" type="button">First email</button>
+          <button id="tFollow" role="tab" type="button">Follow-up</button>
+        </div>
+        <span class="for">For <b id="prospect"></b> · <button class="quiet" id="tNext" type="button">Try another</button></span>
+      </div>
+
+      <article class="mail" id="mail" aria-busy="false">
+        <div class="content">
+          <div class="from">
+            <span class="av" id="av"></span>
+            <span><span class="who" id="who"></span><br><span class="to" id="to"></span></span>
+          </div>
+          <h2 class="subj" id="subject"></h2>
+          <div class="body" id="body"></div>
+          <div class="fine">The footer and unsubscribe link are added automatically.</div>
+        </div>
+        <div class="working" aria-hidden="true">
+          <span class="orb"></span>
+          <span class="shimmer" id="working">Rewriting your email…</span>
+        </div>
+      </article>
+
+      <div id="thread"></div>
+
+      <form class="composer" id="form">
+        <div class="chips" id="chips"></div>
+        <div class="row">
+          <label for="ask" class="sr">Tell us what to change</label>
+          <textarea id="ask" rows="1" placeholder="Tell us what to change, or paste an email you like…"></textarea>
+          <button class="send" id="send" type="submit" aria-label="Send" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+          </button>
+        </div>
+      </form>
+      <p class="hint">Nothing changes for your prospects until you press Use this style.</p>
+    </div>
   </div>
 
-  <div class="pitch"><strong>How we pitch you</strong> · What you offer: Social posts in your voice · Problems you solve: No time to post</div>
-
-  <section class="card">
-    <div class="head">
-      <span class="ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
-      <div>
-        <h2>Your emails</h2>
-        <p>This is how we write to your prospects. Tell us what to change, or paste an email you like.</p>
-      </div>
-      <span class="badge" id="badge">Default style</span>
-    </div>
-
-    <div class="cols">
-      <div class="left">
-        <div class="row">
-          <span>Example for <strong id="prospect"></strong></span>
-          <div class="tabs">
-            <button id="tFirst" class="on" type="button">First email</button>
-            <button id="tFollow" type="button">Follow-up</button>
-            <button id="tNext" class="link" type="button">Another prospect</button>
-          </div>
-        </div>
-        <div class="mail">
-          <div class="busy" id="busy">Rewriting…</div>
-          <div class="subj">Subject: <b id="subject"></b></div>
-          <div class="body" id="body"></div>
-          <div class="foot">Footer and unsubscribe link are added automatically.</div>
-        </div>
-      </div>
-
-      <div class="right">
-        <div class="label">What we understood</div>
-        <div class="facts" id="facts"></div>
-        <div class="log" id="log"></div>
-        <div class="chips" id="chips"></div>
-        <form id="form">
-          <label for="ask" class="sr">Tell us what to change</label>
-          <input id="ask" placeholder="Tell us what to change, or paste an email you like…" autocomplete="off">
-          <button type="submit" aria-label="Send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg></button>
-        </form>
-      </div>
-    </div>
-
-    <div class="bar">
-      <span id="note">Try a suggestion, or type what you want.</span>
+  <div class="col done" id="done" aria-live="polite">
+    <span class="tick"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+    <h1>Your style is saved</h1>
+    <p class="lede">Every new email we write for you uses it from now on.</p>
+    <div class="card">
+      <p><b>169 emails</b> are waiting for your approval in the old style. Want us to rewrite them too? Emails you already approved stay as they are.</p>
       <div class="btns">
-        <button class="btn" id="undo" type="button">Undo</button>
-        <button class="btn primary" id="save" type="button">Use this style</button>
+        <button class="primary" type="button" style="height:44px">Rewrite the 169 emails</button>
+        <button class="outline" type="button" id="keep">Keep editing</button>
       </div>
     </div>
-  </section>
-
-  <section class="done" id="done">
-    <div><strong>Saved.</strong> <span>New emails use this style from now on. You have 169 emails waiting for approval in the old style.</span></div>
-    <button class="btn" type="button" style="border-color:#7412ef;background:#f1e9ff;color:#5b0fc2;font-weight:700">Rewrite them too</button>
-  </section>
+  </div>
 </main>
+
+<footer id="footer">
+  <div class="foot">
+    <button class="quiet" id="undo" type="button" disabled>Undo</button>
+    <span class="right">
+      <span class="status" id="status">Try a suggestion, or type what you want.</span>
+      <button class="primary" id="save" type="button" disabled>Use this style</button>
+    </span>
+  </div>
+</footer>
 
 <script>
 const people = [
@@ -136,8 +210,7 @@ const people = [
   { name: 'Exterior Waterproofing Experts', town: 'Wilmington', kind: 'waterproofing company', fact: 'Your Facebook page has not posted since October 2015.' }
 ];
 let s = { problem: false, nat: false, audit: false, short: false };
-let hist = [], tab = 'first', p = 0, saved = false;
-let log = [{ me: false, text: 'This is how your emails read today. Tell me what you would like to change.' }];
+let hist = [], tab = 'first', p = 0, lastSaid = null, lastReply = null, prevParas = [], fresh = [];
 const CHIPS = [
   { label: 'Sign as Nat', key: 'nat', say: 'Sign as Nat' },
   { label: 'Open with their problem', key: 'problem', say: 'Open with their problem, not our product' },
@@ -145,69 +218,123 @@ const CHIPS = [
   { label: 'Shorter', key: 'short', say: 'Make it shorter' }
 ];
 const $ = (id) => document.getElementById(id);
+const SPARK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>';
 
 function understand(text) {
   const t = text.toLowerCase(), n = Object.assign({}, s), did = [];
-  if (/nat/.test(t)) { n.nat = true; did.push('signing as Nat'); }
-  if (/problem|pain|product/.test(t)) { n.problem = true; did.push('opening with their problem'); }
-  if (/audit|interested|free/.test(t)) { n.audit = true; did.push('offering the free audit, reply "interested"'); }
-  if (/short|less|brief/.test(t)) { n.short = true; did.push('keeping it shorter'); }
-  if (t.length > 160) { n.nat = n.problem = n.audit = n.short = true; did.length = 0; did.push('matching the tone, length, offer and ask of the email you pasted'); }
-  return { n, reply: did.length ? 'Done: ' + did.join(', ') + '.' : 'Noted. I adjusted the tone to match.' };
+  if (/nat/.test(t)) { n.nat = true; did.push('your emails are now signed by Nat'); }
+  if (/problem|pain|product/.test(t)) { n.problem = true; did.push('it opens with something true about their business, then their problem'); }
+  if (/audit|interested|free/.test(t)) { n.audit = true; did.push('it offers the free 30-minute audit, and they just reply "interested"'); }
+  if (/short|less|brief/.test(t)) { n.short = true; did.push('I cut it down'); }
+  if (t.length > 160) { n.nat = n.problem = n.audit = n.short = true; did.length = 0; did.push('I matched the tone, length, offer and sign-off of the email you pasted'); }
+  const reply = did.length ? cap(did.join('; ')) + '.' : 'Noted. I adjusted the tone to match.';
+  return { n, reply };
 }
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
 
 function apply(said, text) {
   const r = understand(text);
-  hist.push(s); saved = false;
-  log.push({ me: true, text: said });
-  $('busy').style.display = 'flex';
+  hist.push(s);
+  lastSaid = said; lastReply = null;
+  $('mail').classList.add('busy'); $('mail').setAttribute('aria-busy', 'true');
   render();
-  setTimeout(() => { s = r.n; log.push({ me: false, text: r.reply }); $('busy').style.display = 'none'; render(); }, 700);
+  setTimeout(() => {
+    s = r.n; lastReply = r.reply;
+    $('mail').classList.remove('busy'); $('mail').setAttribute('aria-busy', 'false');
+    render(true);
+  }, 1100);
 }
 
-function render() {
+function email() {
   const pr = people[p % people.length];
+  const signer = s.nat ? 'Nat' : 'Dite';
   const sign = s.nat ? 'Best,\nNat\nPostKing' : 'Have a wonderful day,\nDite\nPostKing';
   const open = s.problem ? pr.fact : 'PostKing provides marketing software that generates social posts and blog articles in your brand voice using your existing writing.';
   const mid = s.problem
     ? (s.short ? 'Marketing takes time and freelancers cost a lot. We keep your posting going so more people visit your website.' : 'Running a ' + pr.kind + ' leaves little time for marketing, and freelancers cost a lot. We keep your social media posting going, so more people find and visit your website.')
     : 'Are you planning to refresh your blog posts or social media content in the coming months?';
   const ask = s.audit ? 'We would like to offer you a free 30-minute audit with a marketing expert. Just reply "interested".' : 'Would you be open to a brief call with our founder Dite to see how this works for your business?';
-  let subject = s.problem ? 'social media for ' + pr.name : 'PostKing for ' + pr.name;
-  let body = 'Hello,\n\n' + open + '\n\n' + (s.problem ? mid + '\n\n' + ask : ask + '\n\n' + mid) + '\n\n' + sign;
+  let subject = s.problem ? 'social media for ' + pr.name.toLowerCase() : 'PostKing for ' + pr.name;
+  let paras = ['Hello,', open].concat(s.problem ? [mid, ask] : [ask, mid]);
   if (tab === 'follow') {
-    subject = s.problem ? 'marketing help for ' + pr.name : 'Following up - ' + pr.name;
-    body = 'Hello,\n\n' + (s.problem ? 'Posting every week is hard when you are busy running the business. ' : 'Just checking in on my last email about PostKing. ') + (s.audit ? 'The free 30-minute audit with a marketing expert is still open, just reply "interested".' : 'Are you free for a quick call?') + '\n\n' + sign;
+    subject = s.problem ? 'marketing help for ' + pr.name.toLowerCase() : 'Following up - ' + pr.name;
+    paras = ['Hello,', (s.problem ? 'Posting every week is hard when you are busy running the business. ' : 'Just checking in on my last email about PostKing. ') + (s.audit ? 'The free 30-minute audit with a marketing expert is still open, just reply "interested".' : 'Are you free for a quick call?')];
   }
-  $('prospect').textContent = pr.name + ', ' + pr.town;
-  $('subject').textContent = subject;
-  $('body').textContent = body;
+  return { pr, signer, subject, paras, sign };
+}
+
+function render(changed) {
+  const e = email();
+  $('prospect').textContent = e.pr.name + ', ' + e.pr.town;
+  $('av').textContent = e.signer.charAt(0);
+  $('who').textContent = e.signer + ' · PostKing';
+  $('to').textContent = 'to ' + e.pr.name;
+  $('subject').textContent = e.subject;
+
+  $('body').innerHTML = '';
+  e.paras.concat([e.sign]).forEach((t, i, all) => {
+    const el = document.createElement('p');
+    el.textContent = t;
+    if (i === all.length - 1) el.className = 'sign';
+    if (changed && !prevParas.includes(t)) { el.classList.add('changed'); setTimeout(() => el.classList.remove('changed'), 900); }
+    $('body').appendChild(el);
+  });
+  prevParas = e.paras.concat([e.sign]);
   $('tFirst').className = tab === 'first' ? 'on' : '';
   $('tFollow').className = tab === 'follow' ? 'on' : '';
 
-  const facts = [['Signs as', s.nat ? 'Nat' : 'Dite'], ['Opens with', s.problem ? 'their problem' : 'our product'], ['Offer', s.audit ? 'free 30-min audit' : 'a call'], ['Ask', s.audit ? 'reply "interested"' : 'book a call'], ['Length', s.short ? 'short' : 'standard']];
-  $('facts').innerHTML = '';
-  facts.forEach(([k, v]) => { const el = document.createElement('span'); el.className = 'fact'; el.innerHTML = '<span></span> <strong></strong>'; el.firstChild.textContent = k; el.lastChild.textContent = v; $('facts').appendChild(el); });
+  const facts = [
+    ['signed by', s.nat ? 'Nat' : 'Dite', 'nat'],
+    ['opens with', s.problem ? 'their business and problem' : 'our product', 'problem'],
+    ['asks for', s.audit ? 'a free audit (reply "interested")' : 'a call with Dite', 'audit'],
+    ['length', s.short ? 'short' : 'standard', 'short']
+  ];
+  $('facts').innerHTML = '<b>What we understood:</b> ';
+  facts.forEach(([k, v, key], i) => {
+    const t = document.createElement('span');
+    t.className = 'tag' + (changed && s[key] && !(hist.length && hist[hist.length - 1][key]) ? ' new' : '');
+    t.textContent = k + ' ' + v + (i < facts.length - 1 ? ' · ' : '');
+    $('facts').appendChild(t);
+    if (t.classList.contains('new')) setTimeout(() => t.classList.remove('new'), 1400);
+  });
 
-  $('log').innerHTML = '';
-  log.slice(-4).forEach((m) => { const el = document.createElement('div'); el.className = 'msg' + (m.me ? ' me' : ''); el.textContent = m.text; $('log').appendChild(el); });
+  $('thread').innerHTML = '';
+  if (lastSaid) {
+    const me = document.createElement('div'); me.className = 'reply me';
+    const b = document.createElement('span'); b.className = 'you'; b.textContent = lastSaid; me.appendChild(b);
+    $('thread').appendChild(me);
+  }
+  if (lastReply) {
+    const ai = document.createElement('div'); ai.className = 'reply';
+    ai.innerHTML = '<span class="dot" aria-hidden="true"></span><span></span>';
+    ai.lastChild.textContent = lastReply + ' Anything else?';
+    $('thread').appendChild(ai);
+  }
 
   $('chips').innerHTML = '';
-  CHIPS.filter((c) => !s[c.key]).forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.label; b.onclick = () => apply(c.say, c.say); $('chips').appendChild(b); });
+  CHIPS.filter((c) => !s[c.key]).forEach((c) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
+    b.innerHTML = SPARK + '<span></span>'; b.lastChild.textContent = c.label;
+    b.onclick = () => apply(c.label, c.say);
+    $('chips').appendChild(b);
+  });
 
   const custom = s.nat || s.problem || s.audit || s.short;
-  $('badge').textContent = saved ? 'Your style · v1' : (custom ? 'Unsaved changes' : 'Default style');
-  $('badge').className = 'badge' + (saved ? ' saved' : '');
-  $('note').textContent = saved ? 'Saved. New emails now use this style.' : (custom ? 'Not saved yet. Nothing changes until you press Use this style.' : 'Try a suggestion, or type what you want.');
-  $('done').style.display = saved ? 'flex' : 'none';
+  $('undo').disabled = !hist.length;
+  $('save').disabled = !custom;
+  $('status').textContent = custom ? 'Not saved yet' : 'Try a suggestion, or type what you want.';
 }
 
-$('tFirst').onclick = () => { tab = 'first'; render(); };
-$('tFollow').onclick = () => { tab = 'follow'; render(); };
-$('tNext').onclick = () => { p++; render(); };
-$('form').onsubmit = (e) => { e.preventDefault(); const t = $('ask').value.trim(); if (!t) return; $('ask').value = ''; apply(t.length > 160 ? '(pasted an email)' : t, t); };
-$('undo').onclick = () => { if (!hist.length) return; s = hist.pop(); saved = false; log.push({ me: false, text: 'Undone.' }); render(); };
-$('save').onclick = () => { saved = true; render(); };
+function grow() { const a = $('ask'); a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; $('send').disabled = !a.value.trim(); }
+$('ask').addEventListener('input', grow);
+$('ask').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('form').requestSubmit(); } });
+$('tFirst').onclick = () => { tab = 'first'; prevParas = []; render(); };
+$('tFollow').onclick = () => { tab = 'follow'; prevParas = []; render(); };
+$('tNext').onclick = () => { p++; prevParas = []; render(); };
+$('form').onsubmit = (e) => { e.preventDefault(); const t = $('ask').value.trim(); if (!t) return; $('ask').value = ''; grow(); apply(t.length > 160 ? 'Here is an email I like (pasted)' : t, t); };
+$('undo').onclick = () => { if (!hist.length) return; s = hist.pop(); lastSaid = null; lastReply = 'Undone. Back to how it was.'; render(true); };
+$('save').onclick = () => { $('edit').style.display = 'none'; $('footer').style.display = 'none'; $('done').style.display = 'flex'; };
+$('keep').onclick = () => { $('done').style.display = 'none'; $('edit').style.display = ''; $('footer').style.display = ''; };
 render();
 </script>
 </body>
