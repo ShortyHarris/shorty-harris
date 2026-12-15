@@ -22,7 +22,7 @@ Six workflows form the pipeline, all running on n8n cloud and writing to Supabas
 **Trigger:** webhook `/webhook/wf3-send-outreach` (called by WF2.5).
 **Does:**
 1. Loads the message, confirms it's `approved`.
-2. **Pre-send gate** — calls the `presend_gate` Postgres function: campaign active? compliant (CAN-SPAM/TCPA/DNC)? no collision? If it fails, marks the message `failed` and stops.
+2. **Pre-send gate** — calls the `presend_gate` Postgres function: campaign active? compliant (CAN-SPAM/TCPA/DNC)? no collision? If it fails, it saves the reason in `send_error` and stops. A collision (another client emailed this prospect today) is temporary: the message goes back to `not_sent` with `send_retry_at` 3 days later, and WF2.5 picks it up again then. Any other reason marks the message `failed`.
 3. Checks do-not-contact again at send time.
 4. Sends via Gmail.
 5. Marks the message `sent`, the prospect `contacted`.
