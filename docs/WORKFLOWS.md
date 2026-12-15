@@ -13,6 +13,7 @@ Six workflows form the pipeline, all running on n8n cloud and writing to Supabas
 **Trigger:** webhook `/webhook/wf2-generate` (called by WF1).
 **Does:** loads the prospect + client → Gemini 2.5 Flash writes a personalised email → **appends a CAN-SPAM-compliant footer** (sender postal address + unsubscribe line) → inserts the message as `pending` (awaiting approval).
 **Note:** the footer is what lets generated messages pass the compliance gate later.
+**Client style:** if the client has a saved email style (`email_style_versions`), the prompt follows it and a check holds back emails that break it. WF19 and WF5 do the same for follow-ups. See `n8n/README.md`.
 
 ## WF2.5 — Approval Trigger
 **Trigger:** schedule, every minute.

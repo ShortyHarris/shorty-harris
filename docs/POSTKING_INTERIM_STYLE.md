@@ -1,5 +1,11 @@
 # PostKing interim email style (live since 2026-12-15)
 
+> **Replaced the same day by the per-client email style.** PostKing's rules are now row v1 in
+> `email_style_versions`, and WF2, WF19 and WF5 read them through the shared **Client Style** /
+> **Client Style Check** nodes (`n8n/code/client-style.js`). No node holds PostKing's id any more.
+> To change PostKing's style, change that row (or, once the UI ships, the Email style page).
+> The rest of this page is history, kept for the WF29 rewrite and the research notes.
+
 A stop-gap until the per-client "Email style" feature (see the build plan) ships. It is
 hardcoded to PostKing's client id `a89e206c-9359-43b4-8249-581537f37a02`; every other client passes
 through unchanged. Style rules from the client: sign "Best, Nat, PostKing"; open with one
@@ -39,8 +45,7 @@ email is retried instead of saved. Word count and sentence count only warn.
   the sign-off on the emails to redo, would give research-based openers.
 - Follow-ups the client already approved (not yet claimed for sending) still carry the old style and
   the name "Dite". They were left alone because the client approved those exact words.
-- The style text lives in several workflow nodes. `n8n/code/postking-interim-style.js` is the
-  reference copy and checker. Delete all of it when the Email style feature replaces it.
+- ~~The style text lives in several workflow nodes.~~ Done: moved to `email_style_versions`, see the note at the top.
 
 ## Research (added 2026-12-15)
 
