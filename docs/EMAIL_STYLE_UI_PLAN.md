@@ -6,39 +6,71 @@ Dec 15, 2026. Plan only, nothing built yet. This replaces the earlier form-based
 
 There is no form. The client sees a real email written for one of their own prospects. To change it, they either type what they want in plain words or paste an email they like. We work out the style from that, rewrite the sample straight away, and they keep adjusting it until they like it. Then they press **Use this style**.
 
-The campaign wizard already works like this: its `rewrite` action in `supabase/functions/wizard-ai` takes a typed instruction. This feature reuses that pattern.
+The campaign wizard already works like this: its `rewrite` action in `supabase/functions/wizard-ai` takes a typed instruction. This feature reuses that pattern, and it uses the wizard's look too.
 
 ## What the client sees
 
+The design was agreed on Dec 15, 2026. The clickable mockup is `docs/email-style-mockup.html`: open it in a browser and tap the suggestions.
+
+It's a full-screen page in the same style as the campaign wizard (`app/src/screens/client/CampaignWizard.tsx`):
+- one centred column, white page, big heading;
+- a small top bar and a fixed bottom bar;
+- the wizard's purple, fonts, rounded corners and button sizes.
+
 ```
-┌──────────────────────────────────────────────────────────────┐
-│ ✉  Your emails                                     Default ▾ │
-├──────────────────────────────────────────────────────────────┤
-│  Example for: Breathe Pilates, Ooltewah        [another ↻]   │
-│ ┌──────────────────────────────────────────────────────────┐ │
-│ │ subject: social media for Breathe Pilates                │ │
-│ │                                                          │ │
-│ │ Hello,                                                   │ │
-│ │ It looks like Breathe Pilates isn't posting on social... │ │
-│ │ ...                                                      │ │
-│ │ Best,                                                    │ │
-│ │ Nat                                                      │ │
-│ │ PostKing                                                 │ │
-│ └──────────────────────────────────────────────────────────┘ │
-│  First email | Follow-up                                     │
-│                                                              │
-│  Signs as Nat · Offer: free 30-min audit · Ask: reply        │
-│  "interested" · Short and plain                              │
-│                                                              │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │ Tell us what to change, or paste an email you like...  │  │
-│  └────────────────────────────────────────────────── [→] ─┘  │
-│  Try: "Shorter"  "Sign as Nat"  "Offer a free audit"         │
-│       "Don't mention our product first"                      │
-│                                                              │
-│                       [Undo]   [Use this style]              │
-└──────────────────────────────────────────────────────────────┘
+ [S] Your email style                      Earlier styles   (Save & exit)
+ ────────────────────────────────────────────────────────────────────────
+            Email style
+            How should your emails sound?
+            This is a real email we'd send to one of your prospects.
+            Tell us what to change, or paste an email you like.
+
+            ✦ What we understood: signed by Nat · opens with their
+              business and problem · asks for a free audit · short
+
+            ( First email | Follow-up )   For Breathe Pilates · Try another
+            ╭──────────────────────────────────────────────────────╮
+            │ (N) Nat · PostKing                                   │
+            │     to Breathe Pilates                               │
+            │ social media for breathe pilates                     │
+            │ Hello,                                               │
+            │ Breathe Pilates in Ooltewah is not posting on ...    │
+            │ ...                                                  │
+            │ Best,                                                │
+            │ Nat                                                  │
+            │ PostKing                                             │
+            │ ┄┄ footer and unsubscribe link are added for you ┄┄  │
+            ╰──────────────────────────────────────────────────────╯
+                                               [ Offer a free audit ]
+            ● It offers the free 30-minute audit. Anything else?
+            ╭──────────────────────────────────────────────────────╮
+            │ (✦ Sign as Nat) (✦ Shorter) (✦ Open with their ...)  │
+            │ Tell us what to change, or paste an email you like…(↑)│
+            ╰──────────────────────────────────────────────────────╯
+            Nothing changes for your prospects until you press
+            Use this style.
+ ────────────────────────────────────────────────────────────────────────
+ Undo                                     Not saved yet  [Use this style]
 ```
+
+The pieces, top to bottom:
+
+| Piece | What it is | Wizard part it reuses |
+| --- | --- | --- |
+| Top bar | Brand mark, "Your email style", an "Earlier styles" menu and "Save & exit" | `Frame` header, `BrandMark` |
+| Heading | "How should your emails sound?" with one line under it | `Title` |
+| What we understood | One line in a light purple box with a sparkle icon. Whatever just changed is highlighted for a moment. | The sparkle note (`bg-primary/5`) |
+| Switch | First email or Follow-up, in a rounded on/off switch. "Try another" shows the same style on a different prospect. | New, small |
+| The email | Shown like a real email: sender initial in a circle, sender name, "to [prospect]", subject, body and footer note. Paragraphs that changed flash light purple. | New |
+| While the AI works | The email blurs, and a breathing purple orb shows "Rewriting your email…" in shimmer text | `ThinkingOrb`, `AITextLoading` |
+| Conversation | Only the last thing they said (right) and the AI's one-line reply (left). No long chat history. | New |
+| Composer | One rounded box. The suggestion chips sit inside it, above a text box that grows as they type, with a round send button. Enter sends, Shift+Enter adds a new line. | New |
+| Bottom bar | Undo on the left. "Not saved yet" and a big **Use this style** button on the right, greyed out until something changes. | `Frame` footer |
+| Saved screen | A tick, "Your style is saved" and "Every new email we write for you uses it from now on". In Phase 3, also: "169 emails are waiting for your approval in the old style. Rewrite them too?", with Rewrite and Keep editing buttons. | The wizard's finish screen |
+
+Items appear with the wizard's short rise-in animation (`Rise`). Every animation is switched off when the device asks for reduced motion.
+
+On a phone it's the same single column. The bottom bar stays fixed, and "Not saved yet" is hidden to make room.
 
 How it works:
 
@@ -56,10 +88,11 @@ How it works:
 5. **Another prospect, or a follow-up.** One tap shows the same style on a different prospect or on a follow-up. This checks it works beyond one example.
 6. **Undo** steps back one change.
 7. **Use this style** saves it. New emails use it straight away.
+8. **Save & exit** with unsaved changes asks: "Keep your changes?" (Use this style, or Discard).
 
 Other things they can do:
-- The small "Default ▾" menu at the top shows earlier styles and has a "Go back to default" option.
-- In Phase 3, after saving, we offer: "Rewrite 169 unsent emails in this style?"
+- The "Earlier styles" menu in the top bar lists saved versions by date and has a "Go back to default" option.
+- In Phase 3, the saved screen offers to rewrite emails that are **waiting for approval**. Emails the client has already approved are never rewritten. Their approval stands, and they go out as approved.
 
 ## What happens behind it
 
@@ -89,13 +122,22 @@ Other things they can do:
 
 ## Where it goes
 
-The new section sits on the **Targeting profile** page, under "How we pitch you". It also shows in admin "View as client": edit mode lets us set a style for a client, and read-only mode shows the sample and summary only.
+- **Entry point:** a small "Your emails" card on the **Targeting profile** page, under "How we pitch you". It shows the "What we understood" line and one button, **Change how your emails sound**.
+- **The button** opens the full-screen style page, like "New campaign" opens the wizard.
+- **Route:** `targeting/email-style`, so it's `/app/targeting/email-style` for clients. The page survives a reload and can be linked to later, for example from Approvals.
+- **Admin route:** added in edit mode only, as `campaigns/wizard` is.
+- **Save & exit** goes back to the Targeting profile.
+- **Admin "View as client":**
+  - Edit mode opens the same page and lets us set a client's style.
+  - Read-only mode shows the card only, without the button.
 
 ## Files
 
-- `app/src/components/EmailStyleChat.tsx` (new): sample, summary line, input box, chips, Undo and Save.
+- `app/src/screens/client/EmailStyle.tsx` (new): the full-screen page, with the top bar, heading, summary line, switch, email, composer, bottom bar and saved screen.
+- `app/src/components/wizard/` (new folder): move `Frame`, `Title` and `Rise` out of `CampaignWizard.tsx` so both screens share them. Do this in its own commit first, with no visible change to the wizard.
 - `app/src/hooks/useEmailStyle.ts` (new): load, send a message, save, activate and reset.
-- `app/src/screens/client/TargetingProfile.tsx`: add the section.
+- `app/src/screens/client/TargetingProfile.tsx`: add the "Your emails" card.
+- `app/src/App.tsx`: add the `targeting/email-style` route to the client routes, and to the admin "View as client" routes in edit mode only.
 - `supabase/functions/wizard-ai/index.ts` and `supabase/functions/_shared/wizard.ts`: the `style` action and its prompt.
 - `supabase/migrations/2026121x_email_style_versions.sql` (new).
 - n8n: WF2, WF19 and WF5, tested on `-dev` copies first as described in `docs/SANDBOX.md`.
@@ -105,7 +147,7 @@ The new section sits on the **Targeting profile** page, under "How we pitch you"
 1. Migration and RPCs, with PostKing seeded as version 1.
 2. n8n reads the saved style, and the PostKing-only nodes are removed.
 3. The `style` action in `wizard-ai`.
-4. The chat section on the Targeting profile page.
+4. Move the shared wizard parts into `components/wizard/`, then build the full-screen page and the Targeting profile card.
 5. Later phases: rewrite the queue (Phase 3) and reply rate per style (Phase 4).
 
 ## Open questions
