@@ -9,9 +9,8 @@
 // Answers autosave to wizard_sessions. The last page of step 2 saves the client's profile
 // (confirm_wizard_profile). AI calls go through the wizard-ai edge function.
 
-import { Children, useCallback, useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { ThinkingOrb, type OrbState } from 'thinking-orbs';
+import { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -21,11 +20,10 @@ import {
 import { supabase } from '../../lib/supabase';
 import { LocationAreaInput } from '../../components/LocationAreaInput';
 import { Button } from '../../components/ui/button';
-import { BrandMark } from '../../components/BrandLockup';
 import { Input } from '../../components/ui/input';
 import { Textarea } from '../../components/ui/textarea';
 import { Label } from '../../components/ui/label';
-import { AITextLoading } from '../../components/ui/ai-text-loading';
+import { NextButton, Rise, Title, Working, WizardFrame } from '../../components/wizard/WizardParts';
 import { queryClient } from '../../lib/queryClient';
 import { cn } from '../../lib/utils';
 import {
@@ -47,7 +45,6 @@ import {
 import { fetchWizardOn } from '../../hooks/useWizardRollout';
 import { estimateRange } from '../../lib/estimateRange';
 
-const FONT: React.CSSProperties = { fontFamily: "'Plus Jakarta Sans', sans-serif" };
 const field = 'h-14 rounded-xl border-border bg-background px-4 text-[16px] shadow-none focus-visible:ring-2 focus-visible:ring-offset-0';
 const quiet = 'h-auto p-0 text-[14px] font-semibold text-foreground underline underline-offset-4 hover:bg-transparent';
 const GOAL_ICON: Record<WizardGoal, typeof FileText> = { quotes: FileText, meetings: CalendarDays, calls: Phone, replies: MessageCircle };
@@ -55,58 +52,18 @@ const FIT_LABEL: Record<WizardIdea['fit'], string> = {
   strong: 'Strong fit', seasonal: 'Seasonal', new_segment: 'New kind of customer', expansion: 'More of your services', own: 'Your idea',
 };
 
-// ── Frame: top bar, one centred question, bottom bar ───────────────────────────────────────
+// ── Frame: the shared full-screen frame, with the wizard's step line and progress ──────────
 function Frame({ step, progress, onExit, onManual, children, footer, wide }: {
   step: number | null; progress: [number, number, number]; onExit: () => void; onManual?: () => void;
   children: React.ReactNode; footer?: React.ReactNode; wide?: boolean;
 }) {
   return (
-    <div style={FONT} className="fixed inset-0 z-[70] flex flex-col bg-background text-foreground">
-      <header className="flex h-16 shrink-0 items-center justify-between gap-3 pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] md:px-10">
-        <span className="flex items-center gap-2 text-[14px] font-semibold">
-          <BrandMark size={22} />
-          New campaign
-        </span>
-        <span className="flex items-center gap-1.5">
-          {onManual && <Button variant="ghost" className="h-9 rounded-full px-4 text-[13px] font-semibold" onClick={onManual}>Create manually</Button>}
-          <Button variant="outline" className="h-9 rounded-full px-4 text-[13px] font-semibold" onClick={onExit}>Save &amp; exit</Button>
-        </span>
-      </header>
-      <main className="flex-1 overflow-y-auto">
-        <div className={cn('mx-auto w-full px-6 pb-16 pt-6 md:pt-14', wide ? 'max-w-[880px]' : 'max-w-[600px]')}>
-          {step && <p className="m-0 mb-3 text-[13px] font-semibold text-muted-foreground">Step {step} of 3 · {STEP_NAMES[step as 1 | 2 | 3]}</p>}
-          {children}
-        </div>
-      </main>
-      {footer !== undefined && (
-        <footer className="shrink-0 bg-background pb-[env(safe-area-inset-bottom)]">
-          <div className="grid grid-cols-3 gap-1.5" aria-hidden>
-            {progress.map((v, i) => (
-              <div key={i} className="h-1 overflow-hidden bg-border">
-                <div className="h-full bg-foreground transition-[width] duration-500 ease-out" style={{ width: `${v * 100}%` }} />
-              </div>
-            ))}
-          </div>
-          <div className="flex min-h-20 items-center justify-between gap-3 py-3 pl-[max(20px,env(safe-area-inset-left))] pr-[max(20px,env(safe-area-inset-right))] md:px-10">
-            {footer}
-          </div>
-        </footer>
-      )}
-    </div>
+    <WizardFrame label="New campaign" eyebrow={step ? `Step ${step} of 3 · ${STEP_NAMES[step as 1 | 2 | 3]}` : undefined}
+      progress={progress} onExit={onExit} footer={footer} wide={wide}
+      actions={onManual && <Button variant="ghost" className="h-9 rounded-full px-4 text-[13px] font-semibold" onClick={onManual}>Create manually</Button>}>
+      {children}
+    </WizardFrame>
   );
-}
-
-function Title({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
-  return (
-    <div className="mb-8 md:mb-10">
-      <h1 className="m-0 text-[28px] font-semibold leading-[1.15] tracking-tight text-balance md:text-[34px]">{children}</h1>
-      {sub && <p className="m-0 mt-3 text-[16px] leading-relaxed text-muted-foreground">{sub}</p>}
-    </div>
-  );
-}
-
-function NextButton({ children, ...props }: React.ComponentProps<typeof Button>) {
-  return <Button className="h-12 rounded-xl px-6 text-[15px] font-semibold" {...props}>{children}</Button>;
 }
 
 /** One quiet line instead of a tag on every field. */
@@ -116,43 +73,6 @@ function FromWebsite({ source }: { source: 'website' | 'description' }) {
       <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
       {source === 'website' ? 'We filled this in from your website. Check it, then continue.' : 'We filled this in from your description. Check it, then continue.'}
     </p>
-  );
-}
-
-const BRAND = '#7412ef';
-
-/** While the AI works: a thinking orb and shimmering text saying what is happening. */
-function Working({ title, lines, orb = 'working' }: { title: string; lines: string[]; orb?: OrbState }) {
-  const reduce = useReducedMotion();
-  return (
-    <div className="flex flex-col items-center py-14 text-center" aria-live="polite">
-      {/* With reduced motion on, the orb library draws one still frame; a slow fade keeps the
-          screen from looking frozen while the AI works (opacity only, nothing moves). */}
-      <motion.div initial={{ opacity: 0, scale: 0.9 }}
-        animate={reduce ? { opacity: [1, 0.5, 1], scale: 1 } : { opacity: 1, scale: 1 }}
-        transition={reduce ? { duration: 1.8, ease: 'easeInOut', repeat: Number.POSITIVE_INFINITY } : { duration: 0.5, ease: 'easeOut' }}
-        className="mb-6 flex items-center justify-center">
-        {/* The orb's largest tuned size is 64px; it is shown at 104px, like the old circle around it. */}
-        <ThinkingOrb state={orb} size={64} color={BRAND} dotSize={1.35} className="!h-[104px] !w-[104px]" aria-hidden />
-      </motion.div>
-      <h1 className="m-0 text-[26px] font-semibold tracking-tight md:text-[30px]">{title}</h1>
-      <AITextLoading texts={lines} interval={2600} stopAtEnd className="mt-4 text-[16px] font-medium" />
-    </div>
-  );
-}
-
-/** Content arriving after the AI: children fade up one after another (still for reduced motion). */
-function Rise({ children, className, itemClassName, gap = 0.06, ...aria }: { children: React.ReactNode; className?: string; itemClassName?: string; gap?: number; role?: string; 'aria-label'?: string }) {
-  const reduce = useReducedMotion();
-  if (reduce) return <div className={className} {...aria}>{Children.toArray(children).map((child, i) => <div key={i} className={itemClassName}>{child}</div>)}</div>;
-  return (
-    <motion.div className={className} {...aria} initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: gap } } }}>
-      {Children.toArray(children).map((child, i) => (
-        <motion.div key={i} className={itemClassName} variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } } }}>
-          {child}
-        </motion.div>
-      ))}
-    </motion.div>
   );
 }
 

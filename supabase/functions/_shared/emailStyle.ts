@@ -8,6 +8,7 @@
 //                            (clientStyle.generated.js is generated from n8n/code/client-style.js)
 // "Try another" and the First email / Follow-up switch skip step 1.
 
+// @ts-types="./clientStyle.generated.d.ts"
 import {
   buildFirstEmailPrompt, followUpStyle, followUpSubject, saysNoLinks, styleProblems, styleSender,
 } from './clientStyle.generated.js';
