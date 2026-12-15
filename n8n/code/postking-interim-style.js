@@ -22,9 +22,10 @@ function postKingFirstEmailLines(observation) {
   lines.push('- MIDDLE: their problem and the benefit. Marketing takes time and freelancers cost a lot, so PostKing keeps their social media posting going and more people visit their website. Say it in plain words, do not describe the software.');
   lines.push('- ASK: a free 30-minute audit with a marketing expert. They only need to reply "interested". Do not ask for a call, a meeting, a demo or a time.');
   lines.push('- Never open with PostKing or what PostKing builds. No links. No praise, no hype, no jargon.');
+  lines.push('- Describe the recipient only with facts in the RECIPIENT line or the research above. Add nothing else about what they do or who they serve.');
   lines.push('- SIGN-OFF: "Best," on its own line, then "Nat", then "PostKing" on the line below. Never any other name.');
   lines.push('');
-  lines.push('BODY SHAPE: greeting, then three short paragraphs (opening sentence; problem and benefit; the free audit and the "interested" reply), then the sign-off. 60 to 100 words in total, not counting the greeting and sign-off. This length overrides any shorter limit stated earlier.');
+  lines.push('BODY SHAPE: greeting, then three paragraphs, then the sign-off. Paragraph 1: one sentence about the recipient\'s business (12 to 20 words). Paragraph 2: two or three sentences on the problem and the benefit (25 to 40 words). Paragraph 3: two sentences, the free 30-minute audit with a marketing expert and the "interested" reply (20 to 30 words). The body MUST be 65 to 95 words, not counting the greeting and sign-off; under 60 words is wrong. This length and shape override the shorter limits stated earlier (40 to 80 words, 1 to 2 sentences per paragraph).');
   lines.push('');
   lines.push('SUBJECT: lowercase, 3 to 6 words, about the recipient (their business or type of business), for example "marketing for desert mvmt" or "more visitors for your gym". Never about what PostKing sells.');
   return lines;
