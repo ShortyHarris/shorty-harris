@@ -97,9 +97,12 @@ Other things they can do:
 ## What happens behind it
 
 - **The style is stored as structured data,** with sender name, tone notes, offer, ask type and value, length, and example email. The client never sees these fields. The AI fills them from the conversation. This keeps the n8n writers simple and safe, because they get clean values, not a chat log.
-- **Each message is one AI call.** It takes the current style and the client's message, and returns the updated style plus a fresh sample.
-  - This is a new `style` action in the `wizard-ai` edge function, which already has rate limits, logging and the Gemini key.
-  - The sample is written with the same prompt WF2 uses, so the preview matches what will really go out.
+- **Each message is one request to the `style` action** in the `wizard-ai` edge function, which already has rate limits, logging and the Gemini key. It makes up to two AI calls:
+  - The first takes the current style and the client's message, and returns the updated style and a one-line reply.
+  - The second writes a fresh sample for one of the client's real prospects, preferring researched ones. It uses the same prompt and the same after-writing check as WF2 (first email) and WF19 (follow-up), so the preview matches what will really go out. If the sample fails the check, it is written once more.
+  - "Try another" and the First email / Follow-up switch skip the first call.
+  - The action never saves. The app saves through the `save_email_style` RPC.
+  - Unlike the other wizard actions, `style` works for every client, not only those with the campaign wizard switched on.
 - **Locked rules still apply:**
   - Real facts only, length range and subject rules.
   - One link at most, and only to the client's own site or booking link.
@@ -138,15 +141,17 @@ Other things they can do:
 - `app/src/hooks/useEmailStyle.ts` (new): load, send a message, save, activate and reset.
 - `app/src/screens/client/TargetingProfile.tsx`: add the "Your emails" card.
 - `app/src/App.tsx`: add the `targeting/email-style` route to the client routes, and to the admin "View as client" routes in edit mode only.
-- `supabase/functions/wizard-ai/index.ts` and `supabase/functions/_shared/wizard.ts`: the `style` action and its prompt.
+- `supabase/functions/wizard-ai/index.ts`: the `style` action.
+- `supabase/functions/_shared/emailStyle.ts`: its prompts and parsing (tests: `app/src/lib/emailStyleAi.test.ts`).
+- `supabase/functions/_shared/clientStyle.generated.js`: the n8n style code, generated from `n8n/code/client-style.js` with `node n8n/code/build-client-style-nodes.js --edge`. Never edit it by hand.
 - `supabase/migrations/2026121x_email_style_versions.sql` (new).
 - n8n: WF2, WF19 and WF5, tested on `-dev` copies first as described in `docs/SANDBOX.md`.
 
 ## Order of work
 
-1. Migration and RPCs, with PostKing seeded as version 1.
-2. n8n reads the saved style, and the PostKing-only nodes are removed.
-3. The `style` action in `wizard-ai`.
+1. Migration and RPCs, with PostKing seeded as version 1. **Done.**
+2. n8n reads the saved style, and the PostKing-only nodes are removed. **Done.**
+3. The `style` action in `wizard-ai`. **Done, deployed.**
 4. Move the shared wizard parts into `components/wizard/`, then build the full-screen page and the Targeting profile card.
 5. Later phases: rewrite the queue (Phase 3) and reply rate per style (Phase 4).
 

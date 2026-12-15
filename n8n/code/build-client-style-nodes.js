@@ -90,10 +90,28 @@ return { json: out };
 `
 };
 
-const outDir = process.argv[2] || path.join(__dirname, '..', '..', 'build', 'n8n-nodes');
-fs.mkdirSync(outDir, { recursive: true });
-for (const k of Object.keys(tails)) {
+const outArg = process.argv.slice(2).find(function (a) { return a !== '--edge'; });
+const outDir = outArg || path.join(__dirname, '..', '..', 'build', 'n8n-nodes');
+if (require.main === module) fs.mkdirSync(outDir, { recursive: true });
+if (require.main === module) for (const k of Object.keys(tails)) {
   const header = '// GENERATED from n8n/code/client-style.js by n8n/code/build-client-style-nodes.js. Edit there, not here.\n';
   fs.writeFileSync(path.join(outDir, k + '.js'), header + pick(uses[k]) + '\n\n' + tails[k].trim() + '\n');
 }
-console.log('wrote', Object.keys(tails).length, 'files to', outDir);
+if (require.main === module) console.log('wrote', Object.keys(tails).length, 'files to', outDir);
+
+// The same functions as an ES module for the wizard-ai edge function, which writes the
+// sample emails on the Email style page with exactly the prompts n8n uses. Regenerate it with
+// `node n8n/code/build-client-style-nodes.js --edge`; a test fails if it is out of date.
+function edgeModule() {
+  const names = Object.keys(blocks).filter(function (k) { return k !== 'LENGTHS'; });
+  return '// GENERATED from n8n/code/client-style.js by n8n/code/build-client-style-nodes.js --edge. Edit there, not here.\n'
+    + '// deno-lint-ignore-file\n'
+    + Object.keys(blocks).map(function (k) { return blocks[k]; }).join('\n')
+    + '\n\nexport { ' + names.join(', ') + ' };\n';
+}
+module.exports = { edgeModule };
+if (process.argv.includes('--edge')) {
+  const target = path.join(__dirname, '..', '..', 'supabase', 'functions', '_shared', 'clientStyle.generated.js');
+  fs.writeFileSync(target, edgeModule());
+  console.log('wrote', target);
+}

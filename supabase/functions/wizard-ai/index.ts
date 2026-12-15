@@ -7,11 +7,17 @@
 //   create_drafts  { session_id, idea_ids[] } -> writes each idea's 4 emails, then creates the drafts
 //   rewrite        { campaign_id, step (0-3 or null for all), emails[], instruction? }
 //                  -> rewritten emails; uses one of the campaign's free rewrites only on success
+//   style          { style?, message?, kind ('initial'|'follow_up'), prospect_id?, exclude_ids? }
+//                  -> the Email style page (docs/EMAIL_STYLE_UI_PLAN.md): updates the unsaved style
+//                     from the client's message (if any) and writes a sample email for one of their
+//                     prospects with the same prompt n8n uses. Never saves; the app saves through
+//                     the save_email_style RPC.
 //
 // Only clients with the wizard on (wizard_on_for: the sandbox-only rollout switch plus
 // clients.wizard_enabled) may call it, or an admin acting for such a client (body.client_id,
 // used when an admin runs the wizard while viewing the client in edit mode). Calls are
 // rate-limited per client (wizard_settings.ai_calls_per_hour) and logged in wizard_ai_calls.
+// The `style` action is the exception to the wizard switch: every client has an email style.
 // Secrets: GEMINI_API_KEY (already used by docs-search). WIZARD_AI_MOCK=1 returns sample output
 // without calling Gemini (local development only).
 
@@ -21,6 +27,10 @@ import {
   mockIdeas, normalizeAnalysis, normalizeIdeas, normalizeSequence, normalizeWebsite, rewritePrompt,
   sequencePrompt, type Email, type Idea, type WizardAnswersLite,
 } from '../_shared/wizard.ts'
+import {
+  mockSample, mockStyleUpdate, normalizeStyleUpdate, parseSample, sampleProblems, samplePrompt, styleSummary,
+  styleUpdatePrompt, toStyleFields, type ClientLite, type ProspectLite, type SampleKind,
+} from '../_shared/emailStyle.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -58,6 +68,32 @@ async function gemini(prompt: string, apiKey: string): Promise<unknown> {
       const data = await res.json()
       const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? ''
       try { return extractJson(text) } catch { /* retry once */ }
+    }
+  }
+  throw new WizardError('ai_failed', 502)
+}
+
+/** Plain-text generation with a system message, the way the n8n Gemini nodes call it. */
+async function geminiText(system: string, prompt: string, apiKey: string): Promise<string> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.8, maxOutputTokens: 8192 },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      },
+    ).catch(() => null)
+    if (res?.ok) {
+      const data = await res.json()
+      const cand = data?.candidates?.[0]
+      const text = cand?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? ''
+      if (text.trim() && cand?.finishReason !== 'MAX_TOKENS') return text
     }
   }
   throw new WizardError('ai_failed', 502)
@@ -225,7 +261,68 @@ async function rewrite({ db, clientId, apiKey, mock, body }: Ctx) {
   return { ok: true, step, emails: out, left: used.left, limit }
 }
 
-const ACTIONS: Record<string, (c: Ctx) => Promise<unknown>> = { analyze, ideas, create_drafts: createDrafts, rewrite }
+async function style({ db, clientId, apiKey, mock, body }: Ctx) {
+  const { data: clientRow } = await db.from('clients')
+    .select('business_name, business_type, location, representative_name, contact_name, website_url')
+    .eq('id', clientId).single()
+  const client = (clientRow ?? {}) as ClientLite
+  let draft: unknown = body.style
+  if (!draft || typeof draft !== 'object') {
+    const { data: active } = await db.from('email_style_versions').select('*').eq('client_id', clientId).eq('is_active', true).maybeSingle()
+    draft = active
+  }
+  let current = toStyleFields(draft, client)
+  const kind: SampleKind = body.kind === 'follow_up' ? 'follow_up' : 'initial'
+  const message = typeof body.message === 'string' ? body.message.slice(0, 4000) : ''
+
+  let reply = ''
+  let changed: string[] = []
+  if (message.trim()) {
+    const raw = mock ? mockStyleUpdate(current, message) : await gemini(styleUpdatePrompt({ style: current, client, message }), apiKey)
+    const upd = normalizeStyleUpdate(raw, current, message)
+    current = upd.style
+    changed = upd.changed
+    reply = upd.reply
+  }
+
+  // A prospect to write for: the one asked for, else one of theirs, preferring researched ones.
+  const cols = 'id, business_name, category, location, contact_name, enrichment'
+  let prospect: ProspectLite | null = null
+  if (typeof body.prospect_id === 'string') {
+    const { data } = await db.from('prospects').select(cols).eq('id', body.prospect_id).eq('client_id', clientId).maybeSingle()
+    prospect = data as ProspectLite | null
+  }
+  if (!prospect) {
+    const exclude: string[] = Array.isArray(body.exclude_ids) ? body.exclude_ids.map(String).slice(0, 50) : []
+    const { data } = await db.from('prospects').select(cols).eq('client_id', clientId).not('business_name', 'is', null)
+      .order('created_at', { ascending: false }).limit(60)
+    const pool = ((data ?? []) as ProspectLite[]).filter((p) => !exclude.includes(String(p.id)))
+    const researched = pool.filter((p) => p.enrichment?.research?.usable === true)
+    const from = researched.length ? researched : pool
+    prospect = from.length ? from[Math.floor(Math.random() * from.length)] : null
+  }
+
+  const summary = styleSummary(current, client)
+  if (!prospect) return { ok: true, style: current, changed, reply, summary, sample: null, prospect: null }
+
+  // Write the sample; if it breaks the style the way n8n's check would catch, try once more.
+  let sample = { subject: '', body: '' }
+  let problems: string[] = []
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { system, prompt } = samplePrompt({ kind, style: current, client, prospect })
+    const text = mock ? mockSample(kind, current, client, prospect) : await geminiText(system, prompt, apiKey)
+    sample = parseSample(text, kind, current, prospect)
+    problems = sampleProblems(sample.body + '\n\n--', kind, current, client)
+    if (problems.length === 0) break
+  }
+  return {
+    ok: true, style: current, changed, reply, summary, kind,
+    sample: { ...sample, problems },
+    prospect: { id: prospect.id, business_name: prospect.business_name, category: prospect.category, location: prospect.location },
+  }
+}
+
+const ACTIONS: Record<string, (c: Ctx) => Promise<unknown>> = { analyze, ideas, create_drafts: createDrafts, rewrite, style }
 
 // ── Entry point ─────────────────────────────────────────────────────────────────────────────
 Deno.serve(async (req: Request) => {
@@ -258,13 +355,16 @@ Deno.serve(async (req: Request) => {
     clientId = named?.id as string | undefined
   }
   if (!clientId) return json({ ok: false, error: 'not_a_client' }, 403)
-  // The same rule the app uses: the sandbox-only rollout switch plus the per-client off-switch.
-  const { data: wizardOn } = await db.rpc('wizard_on_for', { p_client_id: clientId })
-  if (wizardOn !== true) return json({ ok: false, error: 'wizard_not_enabled' }, 403)
-
   const action = String(body.action ?? '')
   const handler = ACTIONS[action]
   if (!handler) return json({ ok: false, error: 'unknown_action' }, 400)
+
+  // The same rule the app uses: the sandbox-only rollout switch plus the per-client off-switch.
+  // The Email style page is for every client, so `style` skips it.
+  if (action !== 'style') {
+    const { data: wizardOn } = await db.rpc('wizard_on_for', { p_client_id: clientId })
+    if (wizardOn !== true) return json({ ok: false, error: 'wizard_not_enabled' }, 403)
+  }
 
   const { data: settings } = await db.from('wizard_settings').select('ai_calls_per_hour').eq('id', 1).single()
   const since = new Date(Date.now() - 3600_000).toISOString()

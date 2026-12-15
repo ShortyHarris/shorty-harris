@@ -89,5 +89,14 @@ It writes `wf2-client-style.js`, `wf2-client-style-check.js`, `followup-client-s
 node of that name (the follow-up files go into both WF19 and WF5). Tests:
 `app/src/n8n/client-style.test.ts`.
 
+The Email style page's sample emails (`wizard-ai`'s `style` action) use the same code. After any
+change to `client-style.js`, also regenerate its copy and redeploy `wizard-ai`:
+
+```bash
+node n8n/code/build-client-style-nodes.js --edge
+```
+
+This writes `supabase/functions/_shared/clientStyle.generated.js`. A test fails if the copy is out of date.
+
 In `style_prompt`, a line starting `Follow-up subject:` is the follow-up subject template, with
 `{business}` for the recipient's business name; it is not sent to the writer as a rule.
