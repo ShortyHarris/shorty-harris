@@ -1,6 +1,6 @@
 # Email style: UI plan (chat version)
 
-Dec 15, 2026. Plan only, nothing built yet. This replaces the earlier form-based version.
+Dec 15, 2026. This replaces the earlier form-based version. Phases 1 and 2 (the page) are built; see "Order of work".
 
 ## The idea
 
@@ -137,7 +137,8 @@ Other things they can do:
 ## Files
 
 - `app/src/screens/client/EmailStyle.tsx` (new): the full-screen page, with the top bar, heading, summary line, switch, email, composer, bottom bar and saved screen.
-- `app/src/components/wizard/` (new folder): move `Frame`, `Title` and `Rise` out of `CampaignWizard.tsx` so both screens share them. Do this in its own commit first, with no visible change to the wizard.
+- `app/src/components/wizard/WizardParts.tsx`: `WizardFrame`, `Title`, `Rise`, `Working`, `Orb` and `NextButton`, moved out of `CampaignWizard.tsx` so both screens share them.
+- `app/src/lib/emailStyle.ts`: the page's pure logic (summary line, suggestions, which paragraphs changed).
 - `app/src/hooks/useEmailStyle.ts` (new): load, send a message, save, activate and reset.
 - `app/src/screens/client/TargetingProfile.tsx`: add the "Your emails" card.
 - `app/src/App.tsx`: add the `targeting/email-style` route to the client routes, and to the admin "View as client" routes in edit mode only.
@@ -152,7 +153,8 @@ Other things they can do:
 1. Migration and RPCs, with PostKing seeded as version 1. **Done.**
 2. n8n reads the saved style, and the PostKing-only nodes are removed. **Done.**
 3. The `style` action in `wizard-ai`. **Done, deployed.**
-4. Move the shared wizard parts into `components/wizard/`, then build the full-screen page and the Targeting profile card.
+4. Move the shared wizard parts into `components/wizard/`, then build the full-screen page and the Targeting profile card. **Done.** Tests: `app/src/lib/emailStyle.test.ts` and `app/e2e/email-style.spec.ts`.
+   - Not built yet from the list above: learning from edits made in Approvals (see open question 3), and the Phase 3 rewrite offer on the saved screen.
 5. Later phases: rewrite the queue (Phase 3) and reply rate per style (Phase 4).
 
 ## Open questions
