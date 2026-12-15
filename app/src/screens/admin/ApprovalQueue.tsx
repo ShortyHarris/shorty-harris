@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useApprovalQueue } from '../../hooks/useApprovalQueue';
+import { useApprovalQueue, draftCopyOf, serverCopyChanged } from '../../hooks/useApprovalQueue';
 import { useOverlayClose } from '../../hooks/useOverlayClose';
 import { SkeletonTable } from '../../components/Skeleton';
 import { HelpButton, type HelpContent } from '../../components/HelpButton';
@@ -90,12 +90,12 @@ export function ApprovalQueue() {
     if (err) toast(`Couldn't approve the email: ${err}`, 'error');
     else toast(body !== undefined || subject !== undefined ? 'Edits saved and email approved.' : 'Email approved.');
   }
-  async function doSave(id: string, body?: string, subject?: string) {
+  async function doSave(id: string, body?: string, subject?: string): Promise<boolean> {
     const { error: err } = await saveEdits(id, body, subject);
-    if (err) { toast(`Couldn't save the draft: ${err}`, 'error'); return; }
+    if (err) { toast(`Couldn't save the draft: ${err}`, 'error'); return false; }
     toast('Draft saved');
-    // Re-baseline the open modal so it's no longer dirty.
     setEditItem((cur) => (cur?.id === id ? { ...cur, body: body ?? cur.body, subject: subject ?? cur.subject } : cur));
+    return true;
   }
   async function doReject(id: string) {
     const { error: err } = await reject(id);
@@ -128,6 +128,8 @@ export function ApprovalQueue() {
   const items = applyApprovalView(clientItems, { sort, type: typeFilter, schedule });
   const now = new Date();
   const editIdx = editItem ? items.findIndex((i) => i.id === editItem.id) : -1;
+  // The open draft as the latest fetch has it; the modal compares it with what the admin started from.
+  const editServerItem = editItem ? allItems.find((i) => i.id === editItem.id) ?? null : null;
   const activeClient = clientOptions.find((c) => c.id === activeFilter) ?? null;
   // Respects the Type filter: only what is listed gets approved.
   const approvable = items.filter((i) => !senderBlocked(i));
@@ -172,7 +174,10 @@ export function ApprovalQueue() {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {dataUpdatedAt > 0 && (
-            <span className="whitespace-nowrap text-[11px] text-(--ad-ink-faint) max-md:hidden">
+            <span
+              className="whitespace-nowrap text-[11px] text-(--ad-ink-faint) max-md:hidden"
+              title={`Last refreshed at ${new Date(dataUpdatedAt).toLocaleTimeString()}. Refreshes every minute and when you come back to this tab.`}
+            >
               {isFetching ? 'Updating…' : `Updated ${formatRelativeTime(dataUpdatedAt)}`}
             </span>
           )}
@@ -460,6 +465,7 @@ export function ApprovalQueue() {
           <EditModal
             key={`edit-modal-${editItem.id}`}
             item={editItem}
+            serverItem={editServerItem}
             schedule={schedule}
             position={editIdx >= 0 ? { index: editIdx, total: items.length } : null}
             onNav={(dir) => { const n = items[editIdx + dir]; if (n) setEditItem(n); }}
@@ -607,6 +613,7 @@ function Detail({ label, value, children }: { label: string; value?: string | nu
 
 function EditModal({
   item,
+  serverItem,
   schedule,
   position,
   onNav,
@@ -615,23 +622,56 @@ function EditModal({
   onApprove,
 }: {
   item: QueueItem;
+  /** The same draft from the latest fetch; null once it has left the pending list. */
+  serverItem: QueueItem | null;
   schedule: ScheduleMap;
   position: { index: number; total: number } | null;
   onNav: (dir: -1 | 1) => void;
   onClose: () => void;
-  onSave: (id: string, body?: string, subject?: string) => Promise<void>;
+  onSave: (id: string, body?: string, subject?: string) => Promise<boolean>;
   onApprove: (id: string, body?: string, subject?: string) => void;
 }) {
+  // `base` is the server copy the admin's edits started from. It moves forward when they
+  // save, when they reload a changed draft, and on its own while they have no edits.
+  const [base, setBase] = useState(() => draftCopyOf(item));
   const [draft, setDraft] = useState(item.body);
   const [subjectDraft, setSubjectDraft] = useState(item.subject ?? '');
   const [saving, setSaving] = useState(false);
-  const bodyDirty    = draft.trim() !== item.body.trim();
-  const subjectDirty = subjectDraft.trim() !== (item.subject ?? '').trim();
+  const [refreshedNote, setRefreshedNote] = useState(false);
+  const bodyDirty    = draft.trim() !== base.body.trim();
+  const subjectDirty = subjectDraft.trim() !== base.subject.trim();
   const dirty = bodyDirty || subjectDirty;
+
+  const server = serverItem ? draftCopyOf(serverItem) : null;
+  const changedOnServer = serverCopyChanged(base, server);
+
+  function adoptServerCopy(next: { subject: string; body: string }) {
+    setBase(next);
+    setDraft(next.body);
+    setSubjectDraft(next.subject);
+  }
+
+  // No edits yet: show the new wording at once, so Approve sends what's on screen.
+  // With edits: keep them and show the notice below instead (adjusted during render, not in an effect).
+  if (changedOnServer && server && !dirty) {
+    adoptServerCopy(server);
+    setRefreshedNote(true);
+  }
+
+  // While the notice is up, the field the admin didn't touch may hold wording they haven't
+  // seen on the server. Send both fields then, so the saved email is exactly what's on screen.
+  const sendBody    = bodyDirty || changedOnServer ? draft : undefined;
+  const sendSubject = (subjectDirty || changedOnServer) && item.subject !== null ? subjectDraft : undefined;
 
   async function handleSave() {
     setSaving(true);
-    try { await onSave(item.id, bodyDirty ? draft : undefined, subjectDirty ? subjectDraft : undefined); }
+    try {
+      const saved = { body: sendBody ?? base.body, subject: sendSubject ?? base.subject };
+      if (await onSave(item.id, sendBody, sendSubject)) {
+        setBase(saved);
+        setRefreshedNote(false);
+      }
+    }
     finally { setSaving(false); }
   }
 
@@ -668,6 +708,28 @@ function EditModal({
 
         {/* Scrollable content */}
         <div className="flex-1 overflow-y-auto px-5 py-5 flex flex-col gap-4">
+          {changedOnServer && server && (
+            <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border border-(--ad-orange)/30 bg-(--ad-surface-2) px-3.5 py-2.5 text-[12px] font-semibold text-(--ad-ink)">
+              <AlertTriangle size={13} strokeWidth={2.2} className="shrink-0 text-(--ad-orange)" />
+              <span className="flex-1">This email was changed, reload it? Reloading replaces your edits.</span>
+              <button
+                onClick={() => { adoptServerCopy(server); setRefreshedNote(false); }}
+                className="cursor-pointer rounded-md border border-(--ad-line-strong) bg-(--ad-surface) px-2.5 py-1 text-[12px] font-semibold text-(--ad-ink) hover:bg-(--ad-surface-2)"
+              >
+                Reload it
+              </button>
+            </div>
+          )}
+          {refreshedNote && !changedOnServer && (
+            <div role="status" className="rounded-xl border border-(--ad-line) bg-(--ad-surface-2) px-3.5 py-2 text-[12px] text-(--ad-ink-soft)">
+              This draft was updated while you had it open. You're seeing the latest version.
+            </div>
+          )}
+          {!serverItem && (
+            <div role="status" className="rounded-xl border border-(--ad-line) bg-(--ad-surface-2) px-3.5 py-2 text-[12px] text-(--ad-ink-soft)">
+              This draft is no longer waiting for approval. It may have been approved, rejected or replaced elsewhere.
+            </div>
+          )}
           {item.subject !== null && (
             <div>
               <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[.06em] text-(--ad-ink-faint)">Subject</div>
@@ -732,7 +794,7 @@ function EditModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={!dirty || saving}
+            disabled={!(dirty || changedOnServer) || saving}
             title={dirty ? undefined : 'Change the subject or message to save a draft'}
             className={`cursor-pointer rounded-md border px-4 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed ${
               dirty
@@ -743,12 +805,12 @@ function EditModal({
             {saving ? 'Saving…' : 'Save draft'}
           </button>
           <button
-            onClick={() => onApprove(item.id, bodyDirty ? draft : undefined, subjectDirty ? subjectDraft : undefined)}
+            onClick={() => onApprove(item.id, sendBody, sendSubject)}
             disabled={senderBlocked(item) || saving}
             title={senderBlocked(item) ? GMAIL_TOOLTIP : undefined}
             className="cursor-pointer rounded-md border-0 bg-(--ad-green) px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-(--ad-green-hover) disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {dirty ? 'Save & approve' : 'Approve'}
+            {dirty || changedOnServer ? 'Save & approve' : 'Approve'}
           </button>
         </div>
       </motion.div>

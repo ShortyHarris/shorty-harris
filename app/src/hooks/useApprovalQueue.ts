@@ -22,6 +22,36 @@ interface QueueData {
 
 const EMPTY_QUEUE: QueueData = { items: [], truncated: false };
 
+// 15 Dec 2026: an n8n bulk rewrite changed PostKing drafts while an admin had this page
+// open, and the list kept the old wording (staleTime: Infinity, no refetch) until a reload.
+// The list now refreshes when the window regains focus and once a minute while the tab is
+// visible. Realtime (useRealtimeSync) still refreshes it sooner when that channel is healthy.
+export const QUEUE_REFRESH_MS = 60 * 1000;
+export const QUEUE_ITEMS_QUERY_OPTIONS = {
+  // Fresh for 30s, so switching windows back and forth doesn't reload a large queue each time.
+  staleTime: 30 * 1000,
+  refetchOnWindowFocus: true,
+  refetchInterval: QUEUE_REFRESH_MS,
+  // No polling from a hidden tab; focus catches it up on return.
+  refetchIntervalInBackground: false,
+} as const;
+
+/** Subject and body as the edit modal compares them. */
+export interface DraftCopy {
+  subject: string;
+  body: string;
+}
+
+export function draftCopyOf(item: Pick<QueueItem, 'subject' | 'body'>): DraftCopy {
+  return { subject: item.subject ?? '', body: item.body ?? '' };
+}
+
+/** True when the server's subject or body differs from the copy the admin started from. */
+export function serverCopyChanged(base: DraftCopy, server: DraftCopy | null): boolean {
+  if (!server) return false;
+  return server.body.trim() !== base.body.trim() || server.subject.trim() !== base.subject.trim();
+}
+
 function updateQueueItems(fn: (prev: QueueItem[]) => QueueItem[]) {
   queryClient.setQueryData<QueueData>(AQ_KEYS.items, (prev = EMPTY_QUEUE) => ({ ...prev, items: fn(prev.items) }));
 }
@@ -144,7 +174,7 @@ export function useApprovalQueue() {
   } = useQuery({
     queryKey: AQ_KEYS.items,
     queryFn: fetchQueueItems,
-    staleTime: Infinity,
+    ...QUEUE_ITEMS_QUERY_OPTIONS,
   });
 
   const {
@@ -155,6 +185,7 @@ export function useApprovalQueue() {
     queryKey: AQ_KEYS.stats,
     queryFn: fetchQueueStats,
     staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
   });
 
   const { items, truncated } = queue;
