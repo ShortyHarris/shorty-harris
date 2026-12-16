@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { MockSupabase, json, CLIENT_ID } from './mockSupabase';
+import { MockSupabase, json, draft, CLIENT_ID, CAMPAIGN_ARCH } from './mockSupabase';
 
 // The Email style page (docs/EMAIL_STYLE_UI_PLAN.md): from the Targeting profile card, a sample
 // email for a real prospect, a one-tap change rewritten by the AI, then "Use this style".
@@ -83,4 +83,40 @@ test('leaving with unsaved changes asks first, and Escape keeps editing', async 
   await page.getByRole('button', { name: 'Leave without saving' }).click();
   await expect(page).toHaveURL(/\/app\/targeting$/);
   expect(callsTo(db, 'POST /rest/v1/rpc/save_email_style')).toHaveLength(0);
+});
+
+// Approvals > Edit asks what to change, so clients find the style page where they already edit.
+const followUp = () => draft(1, { business_name: 'ateliér novák', location: 'Prague 13', campaign_id: CAMPAIGN_ARCH.id, message_type: 'follow_up_d7' });
+
+async function openEditChoice(page: import('@playwright/test').Page, db: MockSupabase) {
+  await db.install(page);
+  await page.goto('/app/approvals');
+  const row = page.getByTestId('approval-row').filter({ visible: true, hasText: 'ateliér novák' }).first();
+  await row.getByRole('button', { name: 'Edit' }).click();
+  const choice = page.getByRole('dialog', { name: 'What do you want to change?' });
+  await expect(choice).toBeVisible();
+  return choice;
+}
+
+test('Edit in Approvals offers the style page, opened on that draft', async ({ page }) => {
+  const db = new MockSupabase([followUp()]);
+  setUp(db);
+  const choice = await openEditChoice(page, db);
+  await choice.getByRole('button', { name: /Change how all your emails sound/ }).click();
+  await expect(page).toHaveURL(/\/app\/targeting\/email-style\?/);
+  await expect(page.getByRole('heading', { name: 'How should your emails sound?' })).toBeVisible();
+  expect(callsTo(db, 'POST /functions/v1/wizard-ai')[0]?.body).toMatchObject({ action: 'style', kind: 'follow_up', prospect_id: followUp().prospect_id });
+  await expect(page.getByRole('tab', { name: 'Follow-up' })).toHaveAttribute('aria-selected', 'true');
+  // Nothing changed, so Save & exit goes straight back to Approvals.
+  await page.getByRole('button', { name: 'Save & exit' }).click();
+  await expect(page).toHaveURL(/\/app\/approvals$/);
+});
+
+test('Edit in Approvals still edits the one draft', async ({ page }) => {
+  const db = new MockSupabase([followUp()]);
+  setUp(db);
+  const choice = await openEditChoice(page, db);
+  await choice.getByRole('button', { name: /Edit this email/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Review draft' })).toBeVisible();
+  expect(callsTo(db, 'POST /functions/v1/wizard-ai')).toHaveLength(0);
 });
