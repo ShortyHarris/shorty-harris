@@ -54,6 +54,7 @@ const CampaignWizard = lazy(() => import('./screens/client/CampaignWizard').then
 const CampaignEditor = lazy(() => import('./screens/client/CampaignEditor').then((m) => ({ default: m.CampaignEditor })));
 const Settings       = lazy(() => import('./screens/client/Settings').then((m) => ({ default: m.Settings })));
 const ClientAnalytics = lazy(() => import('./screens/client/Analytics').then((m) => ({ default: m.Analytics })));
+const EmailStyle = lazy(() => import('./screens/client/EmailStyle').then((m) => ({ default: m.EmailStyle })));
 const TargetingProfile = lazy(() => import('./screens/client/TargetingProfile').then((m) => ({ default: m.TargetingProfile })));
 const Results         = lazy(() => import('./screens/client/Results').then((m) => ({ default: m.Results })));
 const Sandbox         = lazy(() => import('./screens/client/Sandbox').then((m) => ({ default: m.Sandbox })));
@@ -193,6 +194,7 @@ function ClientZone() {
             <Route path="analytics" element={<ClientAnalytics clientId={clientId} />} />
             <Route path="results" element={<Results clientId={clientId} />} />
             <Route path="targeting" element={<TargetingProfile clientId={clientId} />} />
+            <Route path="targeting/email-style" element={<EmailStyle clientId={clientId} />} />
             <Route path="settings" element={<Settings clientId={clientId} onSignOut={signOut} />} />
             {isSandbox && <Route path="sandbox" element={<Sandbox clientId={clientId} />} />}
             <Route path="billing" element={<Billing clientId={clientId} onCreditsChanged={() => {
@@ -319,6 +321,8 @@ function ImpersonateZone() {
           <Route path="analytics" element={<ClientAnalytics clientId={clientId} client={client} />} />
           <Route path="results" element={<Results clientId={clientId} client={client} basePath={basePath} />} />
           <Route path="targeting" element={<TargetingProfile clientId={clientId} client={client} readOnly={readOnly} basePath={basePath} settingsAvailable={false} />} />
+          {/* Changing the email style is edit mode only, like the wizard; view-only mode shows the card without the button. */}
+          {editMode && <Route path="targeting/email-style" element={<EmailStyle clientId={clientId} client={client} basePath={basePath} />} />}
           {/* Buying credits charges the client - read-only even in edit mode. */}
           <Route path="billing" element={<Billing clientId={clientId} client={client} readOnly />} />
           {isSandbox && <Route path="sandbox" element={<Sandbox clientId={clientId} client={client} readOnly={readOnly} basePath={basePath} />} />}

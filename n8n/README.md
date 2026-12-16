@@ -9,6 +9,7 @@ it goes live.
 | --- | --- |
 | `code/wf2.5-compute-per-client-send-batch.js` | WF2.5 - Approval Trigger > Compute Per-Client Send Batch |
 | `code/wf3-schedule-next-follow-up.js` | WF3 - Send Outreach Message > Schedule Next Follow-up |
+| `code/client-style.js` | WF2, WF19, WF5 > Client Style and Client Style Check (built into node code by `code/build-client-style-nodes.js`, see below) |
 | `code/wf2-template-instruction.js` | WF2 - Message Generation and WF5 - Follow-up Engine > Build Template Instruction (new, Campaign Wizard) |
 
 **Changing one of these nodes:** edit the file here, run the tests (`cd app && npx vitest run src/n8n`),
@@ -58,3 +59,44 @@ makes edits, Move back to pending and Cancel in the send queue (Approvals > Appr
 Send queue) take effect up to the moment of sending. Do not point the Gmail node back at
 **Get Message** for the subject or body.
 
+
+## Per-client email style (Client Style nodes)
+
+A client's saved style (the active row in `email_style_versions`) shapes every email the AI writes
+for them. Three workflows carry it:
+
+| Workflow | Nodes |
+| --- | --- |
+| WF2 | Build Personalization Brief → **Get Email Style** → **Client Style** → Generate Message; Localize Copy → **Client Style Check** → Check Message Has Content; Insert Message saves `style_version_id` |
+| WF19 | Get Sequence Settings → **Get Email Style** → **Client Style** → Write Follow Up; Localize Copy → **Client Style Check**; Save Follow Up saves `style_version_id` |
+| WF5 | Get Platform Settings → **Get Email Style** → **Client Style** → Generate Follow Up; Localize Copy → **Client Style Check**; Queue Follow Up saves `style_version_id` |
+
+A client with no active style gets exactly the prompts they had before; the nodes pass through.
+In WF2 the style replaces the prompt for English campaigns and adds a style block for other
+languages. The check holds an email back (the same path as a truncated one, so it is retried)
+for a wrong sign-off, a missing reply word, a call request when the ask is a reply, a link when
+the style says no links (or more than one otherwise), a placeholder, the client's contact named
+in the body, or opening with the product when the style forbids it. Length only warns.
+
+n8n Code nodes cannot import files, so the node code is generated:
+
+```bash
+node n8n/code/build-client-style-nodes.js /tmp/nodes
+```
+
+It writes `wf2-client-style.js`, `wf2-client-style-check.js`, `followup-client-style.js` and
+`followup-client-style-check.js`, each carrying only the functions it calls. Paste each into the
+node of that name (the follow-up files go into both WF19 and WF5). Tests:
+`app/src/n8n/client-style.test.ts`.
+
+The Email style page's sample emails (`wizard-ai`'s `style` action) use the same code. After any
+change to `client-style.js`, also regenerate its copy and redeploy `wizard-ai`:
+
+```bash
+node n8n/code/build-client-style-nodes.js --edge
+```
+
+This writes `supabase/functions/_shared/clientStyle.generated.js`. A test fails if the copy is out of date.
+
+In `style_prompt`, a line starting `Follow-up subject:` is the follow-up subject template, with
+`{business}` for the recipient's business name; it is not sent to the writer as a rule.

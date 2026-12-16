@@ -13,6 +13,7 @@ Six workflows form the pipeline, all running on n8n cloud and writing to Supabas
 **Trigger:** webhook `/webhook/wf2-generate` (called by WF1).
 **Does:** loads the prospect + client → Gemini 2.5 Flash writes a personalised email → **appends a CAN-SPAM-compliant footer** (sender postal address + unsubscribe line) → inserts the message as `pending` (awaiting approval).
 **Note:** the footer is what lets generated messages pass the compliance gate later.
+**Client style:** if the client has a saved email style (`email_style_versions`), the prompt follows it and a check holds back emails that break it. WF19 and WF5 do the same for follow-ups. See `n8n/README.md`.
 
 ## WF2.5 — Approval Trigger
 **Trigger:** schedule, every minute.
@@ -22,7 +23,7 @@ Six workflows form the pipeline, all running on n8n cloud and writing to Supabas
 **Trigger:** webhook `/webhook/wf3-send-outreach` (called by WF2.5).
 **Does:**
 1. Loads the message, confirms it's `approved`.
-2. **Pre-send gate** — calls the `presend_gate` Postgres function: campaign active? compliant (CAN-SPAM/TCPA/DNC)? no collision? If it fails, marks the message `failed` and stops.
+2. **Pre-send gate** — calls the `presend_gate` Postgres function: campaign active? compliant (CAN-SPAM/TCPA/DNC)? no collision? If it fails, it saves the reason in `send_error` and stops. A collision (another client emailed this prospect today) is temporary: the message goes back to `not_sent` with `send_retry_at` 3 days later, and WF2.5 picks it up again then. Any other reason marks the message `failed`.
 3. Checks do-not-contact again at send time.
 4. Sends via Gmail.
 5. Marks the message `sent`, the prospect `contacted`.

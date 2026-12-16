@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw, ChevronDown, Users, Megaphone, Search, Globe, type LucideIcon } from 'lucide-react';
+import { RefreshCw, ChevronDown, Users, Megaphone, Search, Globe, Mail, Sparkles, type LucideIcon } from 'lucide-react';
 import { useClientProfile } from '../../hooks/useClientProfile';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
@@ -14,6 +14,8 @@ import { HelpButton, type HelpContent } from '../../components/HelpButton';
 import { summarizeRebuild, type RebuildSummary } from '../../lib/rebuildSummary';
 import { btn } from '../../lib/clientButtons';
 import { WhatsWorking } from './Results';
+import { useEmailStyle } from '../../hooks/useEmailStyle';
+import { describeStyle } from '../../lib/emailStyle';
 
 const HELP: HelpContent = {
   title: 'Targeting profile',
@@ -68,6 +70,7 @@ export function TargetingProfile({ clientId, client = supabase, readOnly = false
   const website = (profile?.website_url ?? '').trim();
   const noWebsite = !profileLoading && !!profile && !website;
   const websiteSettingsHref = `${basePath}/settings?open=website`;
+  const { data: emailStyle, isLoading: emailStyleLoading } = useEmailStyle(clientId, client);
   const { rows: perf, loading: perfLoading } = useClientTargetingPerformance(clientId, client);
   const { toasts, toast, dismiss } = useToast();
   const [draft, setDraft] = useState<Record<string, string[]>>({});
@@ -226,6 +229,20 @@ export function TargetingProfile({ clientId, client = supabase, readOnly = false
                 />
               )}
             </Field>
+          </Section>
+
+          <Section icon={Mail} title="Your emails" description="How the emails we write for you sound, from the greeting to the sign-off.">
+            <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="m-0 flex min-w-0 items-start gap-2 text-[13px]" style={{ color: 'var(--ink)' }}>
+                <Sparkles size={14} className="mt-[2px] shrink-0" style={{ color: 'var(--leaf)' }} aria-hidden />
+                <span>{emailStyleLoading ? 'Loading…' : describeStyle(emailStyle?.active ?? null, profile ?? {})}</span>
+              </p>
+              {!readOnly && (
+                <Link to={`${basePath}/targeting/email-style`} className={`${btn('secondary', 'md')} shrink-0 self-start sm:self-center`}>
+                  Change how your emails sound
+                </Link>
+              )}
+            </div>
           </Section>
 
           <details className="group overflow-hidden rounded-[10px] border" style={{ borderColor: 'var(--line)', background: 'var(--surface)' }}>
