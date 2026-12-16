@@ -4,7 +4,7 @@
 // Nothing is saved until they press "Use this style" (save_email_style); the AI never saves.
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ArrowUp, Check, ChevronDown, History, Sparkles } from 'lucide-react';
@@ -34,7 +34,13 @@ export function EmailStyle({ clientId, client = supabase, basePath = '/app' }: {
   clientId: string; client?: SupabaseClient; basePath?: string;
 }) {
   const navigate = useNavigate();
-  const backTo = `${basePath}/targeting`;
+  // Opened from Approvals > Edit: start on that draft's prospect and kind of email, and go back there.
+  const [params] = useSearchParams();
+  const fromApprovals = params.get('from') === 'approvals';
+  const startProspect = params.get('prospect') || undefined;
+  const startKind: SampleKind = params.get('kind') === 'follow_up' ? 'follow_up' : 'initial';
+  const backTo = fromApprovals ? `${basePath}/approvals` : `${basePath}/targeting`;
+  const backLabel = fromApprovals ? 'Back to Approvals' : 'Back to Targeting profile';
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [saved, setSaved] = useState<EmailStyleState | null>(null);
   const [baseline, setBaseline] = useState<StyleFields | null>(null);
@@ -59,17 +65,17 @@ export function EmailStyle({ clientId, client = supabase, basePath = '/app' }: {
       const state = await fetchEmailStyle(clientId, client);
       setSaved(state);
       if (!state.canEdit) { setPhase({ kind: 'error', message: "You can look at this client's style, but not change it." }); return; }
-      const res = await runStyleAi(clientId, { kind: 'initial' }, client);
+      const res = await runStyleAi(clientId, { kind: startKind, prospectId: startProspect }, client);
       if (!res.ok) { setPhase({ kind: 'error', message: styleErrorMessage(res.error) }); return; }
       const d = res.data;
-      setCur({ style: d.style, summary: d.summary, sample: d.sample, prospect: d.prospect, kind: 'initial' });
+      setCur({ style: d.style, summary: d.summary, sample: d.sample, prospect: d.prospect, kind: startKind });
       setBaseline(d.style);
       setSeen(d.prospect ? [d.prospect.id] : []);
       setPhase({ kind: 'ready' });
     } catch (e) {
       setPhase({ kind: 'error', message: styleErrorMessage((e as Error).message) });
     }
-  }, [clientId, client]);
+  }, [clientId, client, startKind, startProspect]);
 
   /** Starts over (after switching versions, or Try again). */
   const start = useCallback(async () => {
@@ -199,7 +205,7 @@ export function EmailStyle({ clientId, client = supabase, basePath = '/app' }: {
           <h1 className="m-0 text-[28px] font-semibold tracking-tight md:text-[34px]">Your style is saved</h1>
           <p className="m-0 mt-3 text-[16px] leading-relaxed text-muted-foreground">Every new email we write for you uses it from now on. Emails already waiting for your approval stay as they are.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-2">
-            <NextButton onClick={() => navigate(backTo)}>Back to Targeting profile</NextButton>
+            <NextButton onClick={() => navigate(backTo)}>{backLabel}</NextButton>
             <Button variant="outline" className="h-12 rounded-xl px-6 text-[15px] font-semibold" onClick={() => setPhase({ kind: 'ready' })}>Keep editing</Button>
           </div>
         </Rise>

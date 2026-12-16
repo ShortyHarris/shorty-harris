@@ -1,7 +1,7 @@
 import { btn } from '../../lib/clientButtons';
 import { SendingLine } from '../../components/SendingPanel';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../../lib/supabase';
@@ -36,6 +36,7 @@ import {
   type ApprovalSort, type ApprovalTypeFilter,
 } from '../../lib/approvalsView';
 import { ModalClose } from '../../components/ModalClose';
+import { EditChoice } from '../../components/EditChoice';
 import { ScheduledCell, HeldBadge, AnglePill, ObservationDetails, SignOffWarning } from '../../components/ApprovalCells';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -140,6 +141,15 @@ export function Approvals({
   const { toasts, toast, dismiss } = useToast();
   const handleRefresh = useRefreshHandler(reload, toast, 'Failed to refresh approvals.');
   const [editItem, setEditItem] = useState<ClientMessageItem | null>(null);
+  // Edit first asks what to change: this draft, or how every email sounds (the Email style page).
+  // In read-only mode there is no style page to go to, so Edit opens the draft straight away.
+  const [choiceItem, setChoiceItem] = useState<ClientMessageItem | null>(null);
+  const navigate = useNavigate();
+  const startEdit = (item: ClientMessageItem) => (readOnly ? setEditItem(item) : setChoiceItem(item));
+  const openStyle = (item: ClientMessageItem) => {
+    const kind = item.message_type === 'initial' ? 'initial' : 'follow_up';
+    navigate(`${basePath}/targeting/email-style?${new URLSearchParams({ prospect: item.prospect_id, kind, from: 'approvals' })}`);
+  };
   // Drafts waiting on the reject confirmation - one row, or the bulk selection. The campaign line
   // is worked out when the modal opens: reject() takes the draft out of the cached list before the
   // request goes out, and looking it up again then is what showed "Unknown campaign".
@@ -729,7 +739,7 @@ export function Approvals({
                           Approve
                         </button>
                         <button
-                          onClick={() => setEditItem(item)}
+                          onClick={() => startEdit(item)}
                           className={btn('secondary', 'md')}
                         >
                           Edit
@@ -795,7 +805,7 @@ export function Approvals({
                     Approve
                   </button>
                   <button
-                    onClick={() => setEditItem(item)}
+                    onClick={() => startEdit(item)}
                     className={`${btn('secondary', 'md')} flex-1`}
                   >
                     Edit
@@ -836,6 +846,18 @@ export function Approvals({
           )}
         </>
       )}
+
+      <AnimatePresence>
+        {choiceItem && (
+          <EditChoice
+            key="edit-choice"
+            businessName={choiceItem.prospect?.business_name ?? null}
+            onClose={() => setChoiceItem(null)}
+            onEditThis={() => { setEditItem(choiceItem); setChoiceItem(null); }}
+            onEditStyle={() => openStyle(choiceItem)}
+          />
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {editItem && (
