@@ -22,6 +22,7 @@ import { RefreshButton } from '../../components/RefreshButton';
 import { useRefreshHandler } from '../../hooks/useRefreshHandler';
 import { isValidEmail, isValidPhone, normalizePhone } from '../../lib/validation';
 import { RequiredMark } from '../../components/RequiredMark';
+import { AdminSalesAgentRow } from '../../components/SalesAgentCard';
 import { TimezoneSelect } from '../../components/TimezoneSelect';
 import { CountrySelect } from '../../components/CountrySelect';
 import {
@@ -1109,6 +1110,7 @@ function EditClientModal({
             <span className="block text-[11px] text-(--ad-clay)">Off by default. Emailing shared addresses in the EU/Czech Republic carries GDPR/PECR risk - only enable with the client's sign-off.</span>
           </span>
         </label>
+        <AdminSalesAgentRow clientId={client.id} />
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={fieldLbl}>Notification channel</label>
