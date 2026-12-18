@@ -10,10 +10,11 @@ import { useEmailStyle } from '../hooks/useEmailStyle';
 import { salesAgentKey, hasBookingLink } from '../lib/salesAgent';
 
 /* Settings > Outreach: the sales agent (AI closer) switch. When it is on, this client's hot
-   leads go to the sales agent, which writes reply drafts in the client's own Gmail; nothing is
-   sent without a person. Admins only for now: clients do not see this card, and the database
+   leads go to the sales agent, which replies by itself from the client's own Gmail when it is
+   sure, and tells the owner when it is stuck (a question it can't answer, a discount, a contract).
+   Admins only for now: clients do not see this card, and the database
    (protect_client_admin_fields) ignores the change from anyone else.
-   It needs a connected Gmail (the drafts live there) and a booking link (what the agent offers
+   It needs a connected Gmail (replies go out from it) and a booking link (what the agent offers
    when a lead is ready), taken from the active email style. */
 
 interface SalesAgentState { enabled: boolean; mode: string }
@@ -35,7 +36,7 @@ export function SalesAgentCard({ clientId, basePath = '/app', onToast }: {
       const { data, error } = await supabase
         .from('clients').select('sales_agent_enabled, sales_agent_mode').eq('id', clientId).single();
       if (error) throw new Error(error.message);
-      return { enabled: data?.sales_agent_enabled === true, mode: String(data?.sales_agent_mode ?? 'drafts_only') };
+      return { enabled: data?.sales_agent_enabled === true, mode: String(data?.sales_agent_mode ?? 'auto_safe') };
     },
     enabled: isAdmin && !!clientId && clientId !== '__preview__',
     staleTime: 60 * 1000,
@@ -64,7 +65,7 @@ export function SalesAgentCard({ clientId, basePath = '/app', onToast }: {
     setBusy(false);
     if (error) { onToast(error.message, 'error'); return; }
     if (rows?.[0]?.sales_agent_enabled === enabled) { onToast("The change wasn't saved.", 'error'); return; }
-    onToast(enabled ? 'Sales agent turned off.' : 'Sales agent turned on. New hot leads get reply drafts in Gmail.');
+    onToast(enabled ? 'Sales agent turned off.' : 'Sales agent turned on. It answers new hot leads from now on.');
     queryClient.invalidateQueries({ queryKey: salesAgentKey(clientId) });
   }
 
@@ -78,7 +79,7 @@ export function SalesAgentCard({ clientId, basePath = '/app', onToast }: {
           <div className="min-w-0">
             <h2 className="m-0 text-[15px] font-semibold" style={{ color: 'var(--ink)' }}>Sales agent</h2>
             <p className="m-0 mt-0.5 text-[13px]" style={{ color: 'var(--ink-soft)' }}>
-              Replies to hot leads, offers a call and follows up. Each reply waits as a draft in Gmail until you send it.
+              Replies to your hot leads by itself from your Gmail, offers a call and follows up. When it can't answer, it asks you.
             </p>
           </div>
         </div>
@@ -98,7 +99,7 @@ export function SalesAgentCard({ clientId, basePath = '/app', onToast }: {
 
       {!checking && missing === 'gmail' && (
         <p className="m-0 mt-3 text-[12.5px]" style={{ color: 'var(--ink-faint)' }}>
-          Connect Gmail first. The sales agent writes its drafts in the connected mailbox.
+          Connect Gmail first. The sales agent replies from the connected mailbox.
         </p>
       )}
       {!checking && missing === 'booking' && (
@@ -112,7 +113,7 @@ export function SalesAgentCard({ clientId, basePath = '/app', onToast }: {
       )}
 
       <p className="m-0 mt-3 rounded-xl px-3.5 py-2.5 text-[12.5px]" style={{ background: 'var(--amber-tint)', color: 'var(--amber)' }}>
-        Drafts only: nothing is sent without a person. Discounts, prices and contracts always come to you.
+        It only replies when it is sure, to the lead in the same thread, up to 20 emails a day. Discounts, prices and contracts always come to you.
       </p>
       <p className="m-0 mt-2 text-[12.5px]" style={{ color: 'var(--ink-faint)' }}>Only admins see this for now.</p>
     </div>
@@ -132,7 +133,7 @@ export function AdminSalesAgentRow({ clientId, onToast }: { clientId: string; on
       const { data, error } = await supabase
         .from('clients').select('sales_agent_enabled, sales_agent_mode').eq('id', clientId).single();
       if (error) throw new Error(error.message);
-      return { enabled: data?.sales_agent_enabled === true, mode: String(data?.sales_agent_mode ?? 'drafts_only') };
+      return { enabled: data?.sales_agent_enabled === true, mode: String(data?.sales_agent_mode ?? 'auto_safe') };
     },
     enabled: !!clientId,
     staleTime: 60 * 1000,
@@ -148,7 +149,7 @@ export function AdminSalesAgentRow({ clientId, onToast }: { clientId: string; on
   const hint = checking ? 'Checking Gmail and booking link…'
     : !gmailOk ? 'Needs a connected Gmail first.'
     : !bookingOk ? "Needs a booking link first (the client's Email style: ask for a call or meeting, with the link)."
-    : 'New hot leads get reply drafts in the client\'s Gmail. Drafts only, nothing is sent without a person. Saves right away.';
+    : 'Answers new hot leads by itself from the client\'s Gmail when sure; asks the owner when stuck. Saves right away.';
 
   async function toggle() {
     if (!canToggle) return;
@@ -169,7 +170,7 @@ export function AdminSalesAgentRow({ clientId, onToast }: { clientId: string; on
     <label className="flex items-start gap-2 text-[13px] text-(--ad-ink-soft)" style={{ cursor: canToggle ? 'pointer' : 'not-allowed' }} data-testid="admin-sales-agent">
       <input type="checkbox" checked={enabled} disabled={!canToggle} onChange={toggle} className="mt-0.5 accent-(--ad-green)" />
       <span>
-        <span className="block font-semibold text-(--ad-ink)">Sales agent (drafts only)</span>
+        <span className="block font-semibold text-(--ad-ink)">Sales agent</span>
         <span className="block text-[11px] text-(--ad-ink-faint)">{hint}</span>
       </span>
     </label>

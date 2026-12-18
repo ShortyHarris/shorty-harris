@@ -4,13 +4,14 @@
 -- sales_agent_enabled     the on/off switch shown in Settings > Outreach (admins only for now)
 -- sales_agent_enabled_at  set each time the switch goes on; the hand-off poller only passes
 --                         hot leads created after this moment, so old leads are never picked up
--- sales_agent_mode        how the closer may send: drafts_only (default), auto_safe, full_auto.
---                         Only drafts_only is used in the first release.
+-- sales_agent_mode        how the closer may send: auto_safe (default: it replies by itself when it
+--                         is sure, and tells the owner when it is stuck), drafts_only (every reply
+--                         waits for the owner), full_auto (reserved, not used).
 
 alter table public.clients
   add column if not exists sales_agent_enabled boolean not null default false,
   add column if not exists sales_agent_enabled_at timestamptz,
-  add column if not exists sales_agent_mode text not null default 'drafts_only';
+  add column if not exists sales_agent_mode text not null default 'auto_safe';
 
 alter table public.clients
   drop constraint if exists clients_sales_agent_mode_check;

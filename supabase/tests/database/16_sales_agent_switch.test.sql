@@ -1,5 +1,5 @@
 -- Sales agent switch (migration sales_agent_switch): only an admin can turn it on or off, the
--- moment it goes on is stamped, it starts in drafts only, and the thread check used by
+-- moment it goes on is stamped, it starts in auto_safe (sends by itself when sure), and the thread check used by
 -- gmail-client only allows threads Shorty Harris sent to that client's own hot leads.
 begin;
 select plan(10);
@@ -24,7 +24,7 @@ update public.messages set gmail_thread_id = 'thread-a' where id = :'msg_a';
 update public.messages set gmail_thread_id = 'thread-b' where id = :'msg_b';
 
 select is((select sales_agent_enabled from public.clients where id = :'client_a'), false, 'The sales agent starts off');
-select is((select sales_agent_mode from public.clients where id = :'client_a'), 'drafts_only', 'and in drafts only');
+select is((select sales_agent_mode from public.clients where id = :'client_a'), 'auto_safe', 'and set to reply by itself when sure');
 
 -- A client cannot turn it on for themselves (admins only for now).
 select tests.claims_client(:'user_a');
@@ -32,7 +32,7 @@ set local session authorization authenticated;
 update public.clients set sales_agent_enabled = true, sales_agent_mode = 'full_auto' where id = :'client_a';
 reset session authorization;
 select is((select sales_agent_enabled from public.clients where id = :'client_a'), false, 'A client cannot turn the sales agent on');
-select is((select sales_agent_mode from public.clients where id = :'client_a'), 'drafts_only', 'nor change how it sends');
+select is((select sales_agent_mode from public.clients where id = :'client_a'), 'auto_safe', 'nor change how it sends');
 
 -- An admin can, and the moment is stamped.
 select tests.claims_client(:'admin_user');

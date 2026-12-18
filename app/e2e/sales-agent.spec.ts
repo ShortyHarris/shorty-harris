@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import { MockSupabase, json, USER_ID, CLIENT_ID } from './mockSupabase';
 
 // Settings > Outreach: the "Sales agent" switch (AI closer). Admins only for now; it needs a
-// connected Gmail and a booking link in the active email style before it can go on.
+// connected Gmail and a booking link in the active email style before it can go on. It replies by
+// itself when sure and asks the owner when stuck.
 
 const style = (askType: string, askValue: string | null) => ({
   id: 'e5000000-0000-4000-8000-000000000001', client_id: CLIENT_ID, version: 1, is_active: true,
@@ -15,7 +16,7 @@ function setUp(db: MockSupabase, opts: { role: 'admin' | 'client'; askType?: str
   db.override('GET /rest/v1/profiles', (r) => json(r, { id: USER_ID, role: opts.role, full_name: 'Martin', client_id: CLIENT_ID }));
   db.override('GET /rest/v1/clients', (r) => json(r, {
     id: CLIENT_ID, business_name: 'TUTEL s.r.o.', is_sandbox: false, send_timezone: 'Europe/Prague', country: 'CZ',
-    auto_approve_campaigns: false, sales_agent_enabled: enabled, sales_agent_mode: 'drafts_only',
+    auto_approve_campaigns: false, sales_agent_enabled: enabled, sales_agent_mode: 'auto_safe',
   }));
   db.override('PATCH /rest/v1/clients', (r, b) => {
     if (opts.role === 'admin' && typeof b?.sales_agent_enabled === 'boolean') enabled = b.sales_agent_enabled;
