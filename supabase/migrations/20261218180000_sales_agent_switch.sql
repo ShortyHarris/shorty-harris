@@ -7,11 +7,17 @@
 -- sales_agent_mode        how the closer may send: auto_safe (default: it replies by itself when it
 --                         is sure, and tells the owner when it is stuck), drafts_only (every reply
 --                         waits for the owner), full_auto (reserved, not used).
+-- sales_agent_goal        what the agent works towards. First version: book_meetings only (taking
+--                         payments and sending quotes come later).
+-- sales_agent_booking_link the link the agent sends when a lead is ready to book. Set in the
+--                         "Turn on" dialog, prefilled from the email style's booking link.
 
 alter table public.clients
   add column if not exists sales_agent_enabled boolean not null default false,
   add column if not exists sales_agent_enabled_at timestamptz,
-  add column if not exists sales_agent_mode text not null default 'auto_safe';
+  add column if not exists sales_agent_mode text not null default 'auto_safe',
+  add column if not exists sales_agent_goal text not null default 'book_meetings',
+  add column if not exists sales_agent_booking_link text;
 
 alter table public.clients
   drop constraint if exists clients_sales_agent_mode_check;
@@ -19,8 +25,27 @@ alter table public.clients
   add constraint clients_sales_agent_mode_check
   check (sales_agent_mode in ('drafts_only', 'auto_safe', 'full_auto'));
 
--- Same guard as before (latest version: campaign_wizard_foundation), plus the three sales agent
--- fields: only an admin can change them.
+alter table public.clients
+  drop constraint if exists clients_sales_agent_goal_check;
+alter table public.clients
+  add constraint clients_sales_agent_goal_check check (sales_agent_goal in ('book_meetings'));
+
+alter table public.clients
+  drop constraint if exists clients_sales_agent_booking_link_check;
+alter table public.clients
+  add constraint clients_sales_agent_booking_link_check
+  check (sales_agent_booking_link is null
+         or (sales_agent_booking_link ~ '^https?://[^\s<>"]+$' and char_length(sales_agent_booking_link) <= 500));
+
+-- The switch cannot be on without a booking link: it is what the agent sends.
+alter table public.clients
+  drop constraint if exists clients_sales_agent_needs_link_check;
+alter table public.clients
+  add constraint clients_sales_agent_needs_link_check
+  check (not sales_agent_enabled or sales_agent_booking_link is not null);
+
+-- Same guard as before (latest version: campaign_wizard_foundation), plus the sales agent
+-- fields: only an admin can change them (for now).
 create or replace function public.protect_client_admin_fields()
 returns trigger
 language plpgsql
@@ -38,6 +63,8 @@ begin
     new.sales_agent_enabled := old.sales_agent_enabled;
     new.sales_agent_enabled_at := old.sales_agent_enabled_at;
     new.sales_agent_mode := old.sales_agent_mode;
+    new.sales_agent_goal := old.sales_agent_goal;
+    new.sales_agent_booking_link := old.sales_agent_booking_link;
   end if;
   return new;
 end;

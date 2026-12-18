@@ -2,7 +2,7 @@
 -- moment it goes on is stamped, it starts in auto_safe (sends by itself when sure), and the thread check used by
 -- gmail-client only allows threads Shorty Harris sent to that client's own hot leads.
 begin;
-select plan(10);
+select plan(13);
 
 select tests.user(null, 'admin') as admin_user \gset
 
@@ -29,7 +29,7 @@ select is((select sales_agent_mode from public.clients where id = :'client_a'), 
 -- A client cannot turn it on for themselves (admins only for now).
 select tests.claims_client(:'user_a');
 set local session authorization authenticated;
-update public.clients set sales_agent_enabled = true, sales_agent_mode = 'full_auto' where id = :'client_a';
+update public.clients set sales_agent_enabled = true, sales_agent_mode = 'full_auto', sales_agent_booking_link = 'https://cal.com/x' where id = :'client_a';
 reset session authorization;
 select is((select sales_agent_enabled from public.clients where id = :'client_a'), false, 'A client cannot turn the sales agent on');
 select is((select sales_agent_mode from public.clients where id = :'client_a'), 'auto_safe', 'nor change how it sends');
@@ -37,7 +37,12 @@ select is((select sales_agent_mode from public.clients where id = :'client_a'), 
 -- An admin can, and the moment is stamped.
 select tests.claims_client(:'admin_user');
 set local session authorization authenticated;
-update public.clients set sales_agent_enabled = true where id = :'client_a';
+select throws_ok(format($$ update public.clients set sales_agent_enabled = true where id = %L $$, :'client_a'), '23514', null,
+                 'It cannot go on without a booking link');
+select throws_ok(format($$ update public.clients set sales_agent_booking_link = 'javascript:alert(1)' where id = %L $$, :'client_a'), '23514', null,
+                 'The booking link must be a web link');
+update public.clients set sales_agent_enabled = true, sales_agent_booking_link = 'https://cal.com/tutel/15' where id = :'client_a';
+select is((select sales_agent_goal from public.clients where id = :'client_a'), 'book_meetings', 'The goal is booking meetings');
 select throws_ok(format($$ update public.clients set sales_agent_mode = 'send_everything' where id = %L $$, :'client_a'), '23514', null,
                  'Only the three known send modes are allowed');
 reset session authorization;
