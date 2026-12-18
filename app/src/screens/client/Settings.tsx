@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { GmailLogo } from '../../components/GmailLogo';
 import { Zap, CheckCircle2, AlertTriangle, LogOut, BarChart3, ChevronRight, Lock, Building2, BookOpen, Compass, ShieldCheck, ShieldOff, Target } from 'lucide-react';
 import { BlockedDomainsModal } from './BlockedDomains';
+import { SalesAgentCard } from '../../components/SalesAgentCard';
 import { openConsentPreferences } from '../../lib/consent';
 import { useGmailConnection } from '../../hooks/useGmailConnection';
 import { useClientProfile, type ClientProfile, type UpdateClientProfileInput } from '../../hooks/useClientProfile';
@@ -645,6 +646,8 @@ export function Settings({ clientId, onSignOut }: { clientId: string; onSignOut:
         <div className="border-t" style={{ borderColor: 'var(--line)' }} />
 
         <AutoApproveSection clientId={clientId} />
+
+        <SalesAgentCard clientId={clientId} onToast={(m, tone) => toast(m, tone)} />
 
         <div className="border-t" style={{ borderColor: 'var(--line)' }} />
 
