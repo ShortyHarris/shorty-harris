@@ -18,7 +18,8 @@ alter table public.clients
   add constraint clients_sales_agent_mode_check
   check (sales_agent_mode in ('drafts_only', 'auto_safe', 'full_auto'));
 
--- Same guard as before, plus the three sales agent fields: only an admin can change them.
+-- Same guard as before (latest version: campaign_wizard_foundation), plus the three sales agent
+-- fields: only an admin can change them.
 create or replace function public.protect_client_admin_fields()
 returns trigger
 language plpgsql
@@ -32,6 +33,7 @@ begin
     new.allow_generic_mailboxes := old.allow_generic_mailboxes;
     new.is_internal := old.is_internal;
     new.is_sandbox := old.is_sandbox;
+    new.wizard_enabled := old.wizard_enabled;
     new.sales_agent_enabled := old.sales_agent_enabled;
     new.sales_agent_enabled_at := old.sales_agent_enabled_at;
     new.sales_agent_mode := old.sales_agent_mode;
