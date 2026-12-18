@@ -52,7 +52,7 @@ function decodeBase64Utf8(b64: string): string {
 }
 
 interface RequestBody {
-  action: "send" | "read_replies" | "refresh_token" | "get_status";
+  action: "send" | "read_replies" | "refresh_token" | "get_status" | SalesAgentAction;
   client_id: string;
   to?: string;
   subject?: string;
@@ -61,6 +61,9 @@ interface RequestBody {
   unsubscribe_url?: string;
   message_id?: string;
   after_epoch?: number;
+  // Sales agent actions only
+  thread_id?: string;
+  draft_id?: string;
 }
 
 async function getClientDisplayName(clientId: string): Promise<string> {
@@ -187,6 +190,201 @@ async function readReplies(accessToken: string, afterEpoch?: number): Promise<{ 
   return { messages };
 }
 
+// ─── Sales agent (AI closer) actions ─────────────────────────────────────────────────────────
+// Used only by the sales agent backend, never by the app. Each call needs the CLOSER_SECRET
+// header, and works only on a Gmail thread that Shorty Harris itself sent to one of this
+// client's hot leads (public.sales_agent_thread_allowed). Writing a draft or sending also needs
+// the client's sales agent switch on; sending also needs a send mode other than drafts_only.
+// Reading stays allowed while the switch is off, so the closer can still record what the owner
+// sent from drafts made earlier. Nothing here changes the actions above.
+
+type SalesAgentAction = "sa_get_thread" | "sa_create_draft" | "sa_get_draft" | "sa_send_draft" | "sa_send_reply";
+const SALES_AGENT_ACTIONS: SalesAgentAction[] = ["sa_get_thread", "sa_create_draft", "sa_get_draft", "sa_send_draft", "sa_send_reply"];
+const SALES_AGENT_LABEL = "Sales agent";
+const CLOSER_SECRET = Deno.env.get("CLOSER_SECRET") ?? "";
+
+class SalesAgentError extends Error {
+  constructor(public code: string, public status = 403) { super(code); }
+}
+
+function sameSecret(given: string | null): boolean {
+  if (!CLOSER_SECRET || CLOSER_SECRET.length < 24 || !given) return false;
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(CLOSER_SECRET);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+interface SalesAgentClient { enabled: boolean; mode: string }
+
+async function salesAgentClient(clientId: string): Promise<SalesAgentClient> {
+  const { data, error } = await supabase.from("clients").select("sales_agent_enabled, sales_agent_mode").eq("id", clientId).single();
+  if (error || !data) throw new SalesAgentError("client_not_found", 404);
+  return { enabled: data.sales_agent_enabled === true, mode: String(data.sales_agent_mode ?? "drafts_only") };
+}
+
+async function assertThreadAllowed(clientId: string, threadId?: string): Promise<string> {
+  const t = String(threadId ?? "").trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(t)) throw new SalesAgentError("thread_id_invalid", 400);
+  const { data, error } = await supabase.rpc("sales_agent_thread_allowed", { p_client_id: clientId, p_thread_id: t });
+  if (error || data !== true) throw new SalesAgentError("thread_not_allowed");
+  return t;
+}
+
+// The lead of a thread: the prospect Shorty Harris emailed in it. Replies may only go to them.
+async function threadLead(clientId: string, threadId: string): Promise<{ email: string; subject: string }> {
+  const { data } = await supabase.from("messages").select("subject, sent_at, prospects(email)")
+    .eq("client_id", clientId).eq("gmail_thread_id", threadId).eq("send_status", "sent")
+    .order("sent_at", { ascending: true }).limit(1);
+  const row: any = data?.[0];
+  const email = String(row?.prospects?.email ?? "").trim().toLowerCase();
+  if (!email) throw new SalesAgentError("lead_not_found", 404);
+  return { email, subject: String(row?.subject ?? "") };
+}
+
+function bareAddress(v: string): string {
+  const m = String(v ?? "").match(/<([^<>\s]+@[^<>\s]+)>/);
+  return (m ? m[1] : String(v ?? "")).trim().toLowerCase();
+}
+
+function partText(payload: any): string {
+  if (!payload) return "";
+  if (payload.mimeType === "text/plain" && payload.body?.data) return decodeBase64Utf8(payload.body.data);
+  for (const p of payload.parts ?? []) { const t = partText(p); if (t) return t; }
+  if (!payload.parts && payload.body?.data) return decodeBase64Utf8(payload.body.data);
+  return "";
+}
+
+interface ThreadMessage { id: string; rfc_message_id: string; from: string; to: string; subject: string; date: string; internal_date: number; is_draft: boolean; body: string }
+
+async function gmailThread(accessToken: string, threadId: string): Promise<ThreadMessage[]> {
+  const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}?format=full`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (r.status === 404) return [];
+  const j = await r.json();
+  if (!r.ok) throw new SalesAgentError(j.error?.message || "thread_read_failed", 502);
+  return (j.messages ?? []).map((m: any) => {
+    const hs = m.payload?.headers ?? [];
+    const h = (n: string) => hs.find((x: any) => String(x.name).toLowerCase() === n)?.value ?? "";
+    return { id: m.id, rfc_message_id: h("message-id"), from: h("from"), to: h("to"), subject: h("subject"), date: h("date"),
+      internal_date: Number(m.internalDate ?? 0), is_draft: (m.labelIds ?? []).includes("DRAFT"), body: partText(m.payload) };
+  });
+}
+
+// Finds or creates the "Sales agent" label. Best effort: a failure never blocks the draft.
+async function salesAgentLabelId(accessToken: string): Promise<string | null> {
+  try {
+    const list = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/labels", { headers: { Authorization: `Bearer ${accessToken}` } });
+    if (!list.ok) return null;
+    const found = ((await list.json()).labels ?? []).find((l: any) => l.name === SALES_AGENT_LABEL);
+    if (found) return found.id;
+    const made = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/labels", {
+      method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name: SALES_AGENT_LABEL, labelListVisibility: "labelShow", messageListVisibility: "show" }),
+    });
+    return made.ok ? (await made.json()).id ?? null : null;
+  } catch { return null; }
+}
+
+async function labelThread(accessToken: string, threadId: string): Promise<boolean> {
+  const id = await salesAgentLabelId(accessToken);
+  if (!id) return false;
+  const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}/modify`, {
+    method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ addLabelIds: [id] }),
+  });
+  return r.ok;
+}
+
+// A plain-text reply in the lead's thread, addressed to the lead only.
+async function buildReply(accessToken: string, clientId: string, fromEmail: string, threadId: string, body: RequestBody): Promise<{ raw: string; to: string }> {
+  const text = String(body.body ?? "").trim();
+  if (!text) throw new SalesAgentError("body_required", 400);
+  if (text.length > 20000) throw new SalesAgentError("body_too_long", 400);
+  const lead = await threadLead(clientId, threadId);
+  const to = bareAddress(body.to ?? lead.email);
+  if (to !== lead.email) throw new SalesAgentError("recipient_not_lead");
+  const msgs = (await gmailThread(accessToken, threadId)).filter((m) => !m.is_draft);
+  const last = msgs[msgs.length - 1];
+  const refs = msgs.map((m) => m.rfc_message_id).filter((v) => /^<[^<>\s]+>$/.test(v));
+  const base = (msgs[0]?.subject || lead.subject || "").trim();
+  const subject = /^re:/i.test(base) ? base : `Re: ${base}`;
+  const displayName = await getClientDisplayName(clientId);
+  const safeName = displayName ? encodeHeader(displayName) : "";
+  const headers = [
+    `From: ${safeName ? `${safeName} <${fromEmail}>` : fromEmail}`,
+    `To: ${to}`,
+    `Subject: ${encodeHeader(subject)}`,
+    ...(last && /^<[^<>\s]+>$/.test(last.rfc_message_id) ? [`In-Reply-To: ${last.rfc_message_id}`] : []),
+    ...(refs.length ? [`References: ${refs.slice(-10).join(" ")}`] : []),
+    ...unsubscribeHeaders(body.unsubscribe_url),
+    `Content-Type: text/plain; charset=utf-8`,
+  ];
+  return { raw: toBase64Url([...headers, "", text].join("\r\n")), to };
+}
+
+async function salesAgentAction(action: SalesAgentAction, body: RequestBody): Promise<Record<string, unknown>> {
+  const clientId = body.client_id;
+  const sa = await salesAgentClient(clientId);
+  const writes = action === "sa_create_draft" || action === "sa_send_draft" || action === "sa_send_reply";
+  const sends = action === "sa_send_draft" || action === "sa_send_reply";
+  if (writes && !sa.enabled) throw new SalesAgentError("sales_agent_off");
+  if (sends && sa.mode === "drafts_only") throw new SalesAgentError("drafts_only");
+  const { access_token, email } = await getValidAccessToken(clientId);
+  const auth = { Authorization: `Bearer ${access_token}` };
+
+  if (action === "sa_get_thread") {
+    const threadId = await assertThreadAllowed(clientId, body.thread_id);
+    return { ok: true, thread_id: threadId, mailbox: email, messages: await gmailThread(access_token, threadId) };
+  }
+
+  if (action === "sa_create_draft") {
+    const threadId = await assertThreadAllowed(clientId, body.thread_id);
+    const { raw, to } = await buildReply(access_token, clientId, email, threadId, body);
+    const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
+      method: "POST", headers: { ...auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { raw, threadId } }),
+    });
+    const j = await r.json();
+    if (!r.ok) throw new SalesAgentError(j.error?.message || "draft_failed", r.status === 403 ? 403 : 502);
+    const labelled = await labelThread(access_token, threadId);
+    return { ok: true, draft_id: j.id, message_id: j.message?.id, thread_id: j.message?.threadId ?? threadId, to, labelled };
+  }
+
+  if (action === "sa_get_draft" || action === "sa_send_draft") {
+    const draftId = String(body.draft_id ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(draftId)) throw new SalesAgentError("draft_id_invalid", 400);
+    const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/drafts/${encodeURIComponent(draftId)}?format=metadata`, { headers: auth });
+    if (r.status === 404) return { ok: true, exists: false };
+    const j = await r.json();
+    if (!r.ok) throw new SalesAgentError(j.error?.message || "draft_read_failed", 502);
+    const threadId = await assertThreadAllowed(clientId, j.message?.threadId);
+    if (action === "sa_get_draft") return { ok: true, exists: true, draft_id: draftId, message_id: j.message?.id, thread_id: threadId };
+    const hs = j.message?.payload?.headers ?? [];
+    const toHeader = hs.find((x: any) => String(x.name).toLowerCase() === "to")?.value ?? "";
+    const lead = await threadLead(clientId, threadId);
+    if (bareAddress(toHeader) !== lead.email) throw new SalesAgentError("recipient_not_lead");
+    const s = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts/send", {
+      method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ id: draftId }),
+    });
+    const sj = await s.json();
+    if (!s.ok) throw new SalesAgentError(sj.error?.message || "send_failed", 502);
+    return { ok: true, sent: true, message_id: sj.id, thread_id: sj.threadId };
+  }
+
+  // sa_send_reply: sends straight away with the send permission only (no draft). For clients whose
+  // Gmail connection cannot make drafts; the owner approves the text elsewhere first.
+  const threadId = await assertThreadAllowed(clientId, body.thread_id);
+  const { raw, to } = await buildReply(access_token, clientId, email, threadId, body);
+  const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ raw, threadId }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new SalesAgentError(j.error?.message || "send_failed", 502);
+  return { ok: true, sent: true, message_id: j.id, thread_id: j.threadId, to };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS_HEADERS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405, headers: CORS_HEADERS });
@@ -196,6 +394,15 @@ Deno.serve(async (req: Request) => {
     const body: RequestBody = await req.json();
     const { action, client_id } = body;
     if (!client_id) return Response.json({ error: "client_id required" }, { status: 400, headers: CORS_HEADERS });
+    if ((SALES_AGENT_ACTIONS as string[]).includes(action)) {
+      if (!sameSecret(req.headers.get("x-closer-secret"))) return Response.json({ ok: false, error: "not_permitted" }, { status: 403, headers: CORS_HEADERS });
+      try {
+        return Response.json(await salesAgentAction(action as SalesAgentAction, body), { headers: CORS_HEADERS });
+      } catch (e) {
+        if (e instanceof SalesAgentError) return Response.json({ ok: false, error: e.code }, { status: e.status, headers: CORS_HEADERS });
+        throw e;
+      }
+    }
     if (action === "get_status") {
       const { data, error } = await supabase.from("client_email_credentials").select("email_address, status, error_message, last_used_at, created_at").eq("client_id", client_id).single();
       if (error || !data) return Response.json({ connected: false }, { headers: CORS_HEADERS });
