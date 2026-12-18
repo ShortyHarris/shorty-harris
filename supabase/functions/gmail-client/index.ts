@@ -63,7 +63,6 @@ interface RequestBody {
   after_epoch?: number;
   // Sales agent actions only
   thread_id?: string;
-  draft_id?: string;
 }
 
 async function getClientDisplayName(clientId: string): Promise<string> {
@@ -191,16 +190,16 @@ async function readReplies(accessToken: string, afterEpoch?: number): Promise<{ 
 }
 
 // ─── Sales agent (AI closer) actions ─────────────────────────────────────────────────────────
-// Used only by the sales agent backend, never by the app. Each call needs the CLOSER_SECRET
-// header, and works only on a Gmail thread that Shorty Harris itself sent to one of this
-// client's hot leads (public.sales_agent_thread_allowed). Writing a draft or sending also needs
-// the client's sales agent switch on; sending also needs a send mode other than drafts_only.
-// Reading stays allowed while the switch is off, so the closer can still record what the owner
-// sent from drafts made earlier. Nothing here changes the actions above.
+// Used only by the sales agent backend, never by the app. The sales agent works like the WhatsApp
+// sales agent: it replies by itself when it is sure and hands over to the owner when it is stuck.
+// Each call needs the CLOSER_SECRET header, and works only on a Gmail thread that Shorty Harris
+// itself sent to one of this client's hot leads (public.sales_agent_thread_allowed). Sending needs
+// the client's sales agent switch on and a send mode other than drafts_only, and goes only to that
+// thread's lead. Reading stays allowed while the switch is off. Only the Gmail permissions the
+// connection already has are used (read and send). Nothing here changes the actions above.
 
-type SalesAgentAction = "sa_get_thread" | "sa_create_draft" | "sa_get_draft" | "sa_send_draft" | "sa_send_reply";
-const SALES_AGENT_ACTIONS: SalesAgentAction[] = ["sa_get_thread", "sa_create_draft", "sa_get_draft", "sa_send_draft", "sa_send_reply"];
-const SALES_AGENT_LABEL = "Sales agent";
+type SalesAgentAction = "sa_get_thread" | "sa_send_reply";
+const SALES_AGENT_ACTIONS: SalesAgentAction[] = ["sa_get_thread", "sa_send_reply"];
 const CLOSER_SECRET = Deno.env.get("CLOSER_SECRET") ?? "";
 
 class SalesAgentError extends Error {
@@ -272,31 +271,6 @@ async function gmailThread(accessToken: string, threadId: string): Promise<Threa
   });
 }
 
-// Finds or creates the "Sales agent" label. Best effort: a failure never blocks the draft.
-async function salesAgentLabelId(accessToken: string): Promise<string | null> {
-  try {
-    const list = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/labels", { headers: { Authorization: `Bearer ${accessToken}` } });
-    if (!list.ok) return null;
-    const found = ((await list.json()).labels ?? []).find((l: any) => l.name === SALES_AGENT_LABEL);
-    if (found) return found.id;
-    const made = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/labels", {
-      method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ name: SALES_AGENT_LABEL, labelListVisibility: "labelShow", messageListVisibility: "show" }),
-    });
-    return made.ok ? (await made.json()).id ?? null : null;
-  } catch { return null; }
-}
-
-async function labelThread(accessToken: string, threadId: string): Promise<boolean> {
-  const id = await salesAgentLabelId(accessToken);
-  if (!id) return false;
-  const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(threadId)}/modify`, {
-    method: "POST", headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ addLabelIds: [id] }),
-  });
-  return r.ok;
-}
-
 // A plain-text reply in the lead's thread, addressed to the lead only.
 async function buildReply(accessToken: string, clientId: string, fromEmail: string, threadId: string, body: RequestBody): Promise<{ raw: string; to: string }> {
   const text = String(body.body ?? "").trim();
@@ -327,58 +301,22 @@ async function buildReply(accessToken: string, clientId: string, fromEmail: stri
 async function salesAgentAction(action: SalesAgentAction, body: RequestBody): Promise<Record<string, unknown>> {
   const clientId = body.client_id;
   const sa = await salesAgentClient(clientId);
-  const writes = action === "sa_create_draft" || action === "sa_send_draft" || action === "sa_send_reply";
-  const sends = action === "sa_send_draft" || action === "sa_send_reply";
-  if (writes && !sa.enabled) throw new SalesAgentError("sales_agent_off");
-  if (sends && sa.mode === "drafts_only") throw new SalesAgentError("drafts_only");
+  if (action === "sa_send_reply") {
+    if (!sa.enabled) throw new SalesAgentError("sales_agent_off");
+    if (sa.mode === "drafts_only") throw new SalesAgentError("drafts_only");
+  }
   const { access_token, email } = await getValidAccessToken(clientId);
-  const auth = { Authorization: `Bearer ${access_token}` };
 
   if (action === "sa_get_thread") {
     const threadId = await assertThreadAllowed(clientId, body.thread_id);
     return { ok: true, thread_id: threadId, mailbox: email, messages: await gmailThread(access_token, threadId) };
   }
 
-  if (action === "sa_create_draft") {
-    const threadId = await assertThreadAllowed(clientId, body.thread_id);
-    const { raw, to } = await buildReply(access_token, clientId, email, threadId, body);
-    const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
-      method: "POST", headers: { ...auth, "Content-Type": "application/json" },
-      body: JSON.stringify({ message: { raw, threadId } }),
-    });
-    const j = await r.json();
-    if (!r.ok) throw new SalesAgentError(j.error?.message || "draft_failed", r.status === 403 ? 403 : 502);
-    const labelled = await labelThread(access_token, threadId);
-    return { ok: true, draft_id: j.id, message_id: j.message?.id, thread_id: j.message?.threadId ?? threadId, to, labelled };
-  }
-
-  if (action === "sa_get_draft" || action === "sa_send_draft") {
-    const draftId = String(body.draft_id ?? "").trim();
-    if (!/^[A-Za-z0-9_-]{1,128}$/.test(draftId)) throw new SalesAgentError("draft_id_invalid", 400);
-    const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/drafts/${encodeURIComponent(draftId)}?format=metadata`, { headers: auth });
-    if (r.status === 404) return { ok: true, exists: false };
-    const j = await r.json();
-    if (!r.ok) throw new SalesAgentError(j.error?.message || "draft_read_failed", 502);
-    const threadId = await assertThreadAllowed(clientId, j.message?.threadId);
-    if (action === "sa_get_draft") return { ok: true, exists: true, draft_id: draftId, message_id: j.message?.id, thread_id: threadId };
-    const hs = j.message?.payload?.headers ?? [];
-    const toHeader = hs.find((x: any) => String(x.name).toLowerCase() === "to")?.value ?? "";
-    const lead = await threadLead(clientId, threadId);
-    if (bareAddress(toHeader) !== lead.email) throw new SalesAgentError("recipient_not_lead");
-    const s = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts/send", {
-      method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ id: draftId }),
-    });
-    const sj = await s.json();
-    if (!s.ok) throw new SalesAgentError(sj.error?.message || "send_failed", 502);
-    return { ok: true, sent: true, message_id: sj.id, thread_id: sj.threadId };
-  }
-
-  // sa_send_reply: sends straight away with the send permission only (no draft). For clients whose
-  // Gmail connection cannot make drafts; the owner approves the text elsewhere first.
+  // sa_send_reply: a plain-text reply in the lead's thread, to the lead only.
   const threadId = await assertThreadAllowed(clientId, body.thread_id);
   const { raw, to } = await buildReply(access_token, clientId, email, threadId, body);
   const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
-    method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ raw, threadId }),
+    method: "POST", headers: { Authorization: `Bearer ${access_token}`, "Content-Type": "application/json" }, body: JSON.stringify({ raw, threadId }),
   });
   const j = await r.json();
   if (!r.ok) throw new SalesAgentError(j.error?.message || "send_failed", 502);
